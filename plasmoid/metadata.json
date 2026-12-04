@@ -1,0 +1,22 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Nour"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "Fullscreen frosted-glass KDE Plasma 6 app launcher with real-time GPU blur and transparency sliders, resizable 3-column layout, and Most Recent Apps dock.",
+        "Icon": "start-here-kde-symbolic",
+        "Id": "com.nour.launcher",
+        "License": "GPL-2.0-or-later",
+        "Name": "Nour Launcher 1.0",
+        "Version": "1.0",
+        "Website": "https://github.com/nourarch-boop/nour-launcher-1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ]
+}

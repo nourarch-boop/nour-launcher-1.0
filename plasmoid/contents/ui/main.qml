@@ -63,14 +63,18 @@ PlasmoidItem {
             cursorShape: Qt.PointingHandCursor
             onClicked: launcherDialog.toggle()
 
-            Kirigami.Icon {
+            Image {
+                id: launcherButtonIcon
                 anchors.centerIn: parent
                 width: Math.max(Kirigami.Units.iconSizes.small, Math.min(parent.width, parent.height))
                 height: width
-                source: Plasmoid.icon
-                fallback: "start-here-kde-symbolic"
+                source: Qt.resolvedUrl("icons/appicons/launchpad_light.png")
+                fillMode: Image.PreserveAspectFit
                 smooth: true
-                active: compactRoot.containsMouse
+                mipmap: true
+                antialiasing: true
+                scale: compactRoot.pressed ? 0.92 : (compactRoot.containsMouse ? 1.06 : 1.0)
+                Behavior on scale { NumberAnimation { duration: 100 } }
             }
 
             PlasmaCore.ToolTipArea {

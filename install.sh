@@ -40,6 +40,14 @@ elif command -v pacman >/dev/null 2>&1; then
     fi
 fi
 
+# Install launcher icon into user icon theme (for Add Widgets & Show Alternatives)
+ICON_DIR="${HOME}/.local/share/icons/hicolor/256x256/apps"
+mkdir -p "${ICON_DIR}"
+cp "${SCRIPT_DIR}/plasmoid/contents/ui/icons/appicons/launchpad_light.png" "${ICON_DIR}/nour-launcher.png"
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t "${HOME}/.local/share/icons/hicolor" 2>/dev/null || true
+fi
+
 # Install standalone Plasma 6 widget
 mkdir -p "${HOME}/.local/share/plasma/plasmoids"
 rm -rf "${TARGET_DIR}"

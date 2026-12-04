@@ -8,7 +8,7 @@
         ],
         "Category": "Application Launchers",
         "Description": "Fullscreen frosted-glass KDE Plasma 6 app launcher with real-time GPU blur and transparency sliders, resizable 3-column layout, and Most Recent Apps dock.",
-        "Icon": "start-here-kde-symbolic",
+        "Icon": "nour-launcher",
         "Id": "com.nour.launcher",
         "License": "GPL-2.0-or-later",
         "Name": "Nour Launcher 1.0",

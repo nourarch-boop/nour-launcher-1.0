@@ -26,7 +26,12 @@ import "launchertools.js" as Tools
 PlasmoidItem {
     id: launcherIntegration
 
-    preferredRepresentation: compactRepresentation
+    Plasmoid.icon: Qt.resolvedUrl("icons/appicons/launchpad_light.png")
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
+    preferredRepresentation: fullRepresentation
+    compactRepresentation: buttonRep
+    fullRepresentation: buttonRep
 
     Connections {
         target: Plasmoid
@@ -35,30 +40,44 @@ PlasmoidItem {
         }
     }
 
-    compactRepresentation: MouseArea {
-        id: compactRoot
-        implicitWidth: Kirigami.Units.iconSizes.large
-        implicitHeight: Kirigami.Units.iconSizes.large
-        Layout.minimumWidth: Kirigami.Units.iconSizes.small
-        Layout.minimumHeight: Kirigami.Units.iconSizes.small
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: launcherDialog.toggle()
+    Component {
+        id: buttonRep
 
-        Kirigami.Icon {
-            anchors.centerIn: parent
-            width: Math.min(parent.width, parent.height)
-            height: width
-            source: Qt.resolvedUrl("icons/appicons/launchpad_light.png")
-            smooth: true
-            antialiasing: true
-            active: compactRoot.containsMouse
-        }
+        MouseArea {
+            id: compactRoot
 
-        PlasmaCore.ToolTipArea {
-            anchors.fill: parent
-            mainText: i18n("Nour Launcher 1.0")
-            subText: i18n("Open Application Launcher")
+            readonly property bool isHorizontal: Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+            readonly property bool isVertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
+
+            implicitWidth: Kirigami.Units.iconSizes.large
+            implicitHeight: Kirigami.Units.iconSizes.large
+            Layout.minimumWidth: isHorizontal ? Math.max(Kirigami.Units.iconSizes.small, height) : Kirigami.Units.iconSizes.small
+            Layout.minimumHeight: isVertical ? Math.max(Kirigami.Units.iconSizes.small, width) : Kirigami.Units.iconSizes.small
+            Layout.preferredWidth: isHorizontal ? Math.max(Kirigami.Units.iconSizes.medium, height) : Kirigami.Units.iconSizes.large
+            Layout.preferredHeight: isVertical ? Math.max(Kirigami.Units.iconSizes.medium, width) : Kirigami.Units.iconSizes.large
+            Layout.maximumWidth: isHorizontal ? Math.max(Kirigami.Units.iconSizes.medium, height) : -1
+            Layout.maximumHeight: isVertical ? Math.max(Kirigami.Units.iconSizes.medium, width) : -1
+
+            activeFocusOnTab: true
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: launcherDialog.toggle()
+
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: Math.max(Kirigami.Units.iconSizes.small, Math.min(parent.width, parent.height))
+                height: width
+                source: Plasmoid.icon
+                fallback: "start-here-kde-symbolic"
+                smooth: true
+                active: compactRoot.containsMouse
+            }
+
+            PlasmaCore.ToolTipArea {
+                anchors.fill: parent
+                mainText: i18n("Nour Launcher 1.0")
+                subText: i18n("Open Application Launcher")
+            }
         }
     }
 

@@ -19,6 +19,9 @@ if command -v dnf >/dev/null 2>&1; then
     if ! rpm -q qt6-qt5compat >/dev/null 2>&1; then
         MISSING_PKGS+=("qt6-qt5compat")
     fi
+    if ! rpm -q plasma5support >/dev/null 2>&1; then
+        MISSING_PKGS+=("plasma5support")
+    fi
     if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
         echo "==> Installing required Nobara/Fedora packages: ${MISSING_PKGS[*]}"
         sudo dnf install -y "${MISSING_PKGS[@]}"
@@ -27,6 +30,9 @@ elif command -v pacman >/dev/null 2>&1; then
     # Arch / pearOS
     if ! pacman -Qi qt6-5compat >/dev/null 2>&1; then
         MISSING_PKGS+=("qt6-5compat")
+    fi
+    if ! pacman -Qi plasma5support >/dev/null 2>&1; then
+        MISSING_PKGS+=("plasma5support")
     fi
     if [ "${#MISSING_PKGS[@]}" -gt 0 ]; then
         echo "==> Installing required Arch packages: ${MISSING_PKGS[*]}"

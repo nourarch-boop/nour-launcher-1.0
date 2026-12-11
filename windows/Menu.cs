@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Forms=System.Windows.Forms;
+
+namespace NourLauncher {
+    internal sealed partial class Menu : IDisposable {
+        internal readonly Window Window;
+        internal readonly Preferences Prefs;
+        private readonly string settingsPath;
+        private readonly Catalog catalog;
+        private readonly DispatcherTimer saver;
+        private readonly BlurEffect blurEffect=new BlurEffect();
+        private readonly TextBox search;
+        private readonly WrapPanel applications,favorites;
+        private readonly StackPanel recents,categories;
+        private readonly ScrollViewer scroll;
+        private static readonly Brush Accent=BrushFor("#A9E6DC"), Muted=BrushFor("#C4D1DB"), Selected=BrushFor("#394F625F");
+        private List<Entry> all=new List<Entry>(),filtered=new List<Entry>();
+        private string category="All applications",loadError;
+        private bool loading,dragging,opening,quitting,actionPending;
+        private DateTime refreshed=DateTime.MinValue;
+        internal event Action Hidden;
+        internal bool CanRestart {get{return !dragging && !actionPending && Window.IsEnabled;}}
+        internal Menu(string settingsPath) {
+            this.settingsPath=settingsPath; Prefs=Preferences.Read(settingsPath);
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.xaml")) Window=(Window)XamlReader.Load(stream);
+            search=Get<TextBox>("Search");applications=Get<WrapPanel>("Applications");favorites=Get<WrapPanel>("Favorites");
+            recents=Get<StackPanel>("RecentApps");categories=Get<StackPanel>("Categories");scroll=Get<ScrollViewer>("AppScroll");
+            catalog=new Catalog(Window.Dispatcher);
+            saver=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
+            saver.Tick+=delegate{saver.Stop();Save();};
+            using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.png")){
+                var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=stream;bmp.EndInit();bmp.Freeze();Get<Image>("Brand").Source=bmp;
+            }
+            Get<Image>("Backdrop").Effect=blurEffect;
+            Get<Slider>("Transparency").Value=Prefs.Transparency;Get<Slider>("Blur").Value=Prefs.Blur;
+            Get<Slider>("Transparency").ValueChanged+=delegate{Glass(true);};
+            Get<Slider>("Blur").ValueChanged+=delegate{Glass(true);};Glass(false);
+            Get<Button>("CloseMenu").Click+=delegate{Hide();};
+            Get<Button>("ListView").Click+=delegate{View(true);};
+            Get<Button>("GridView").Click+=delegate{View(false);};
+            search.TextChanged+=delegate {Get<TextBlock>("SearchHint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
+            scroll.ScrollChanged+=delegate(object sender,ScrollChangedEventArgs e){if(e.ViewportWidthChange!=0) SizeTiles();};
+            var recentScroll=Get<ScrollViewer>("RecentScroll");
+            recentScroll.PreviewMouseWheel+=delegate(object sender,MouseWheelEventArgs e){
+                if(recentScroll.ScrollableWidth<=0)return;
+                recentScroll.ScrollToHorizontalOffset(recentScroll.HorizontalOffset-e.Delta*0.65);
+                e.Handled=true;
+            };
+            Window.PreviewKeyDown+=OnKey;
+            Window.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e){if(!quitting){e.Cancel=true;Window.Dispatcher.BeginInvoke(new Action(Hide));}};
+            Window.Deactivated+=delegate{
+                ResetPointerGesture();
+                Window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate {
+                    if(!opening && !dragging && !actionPending && Window.IsVisible && !Window.IsActive && !AnyContextMenuOpen()) Hide();
+                }));
+            };
+            foreach(string name in new[]{"LeftGrip","RightGrip","RecentGrip"}) {
+                Get<GridSplitter>(name).DragCompleted+=delegate{
+                    Prefs.LeftWidth=Get<ColumnDefinition>("LeftCol").ActualWidth;
+                    Prefs.RightWidth=Get<ColumnDefinition>("RightCol").ActualWidth;
+                    Prefs.RecentHeight=Get<RowDefinition>("RecentRow").ActualHeight;Changed();
+                };
+            }
+            BindPointerGestures();
+            AddSystem("Lock","\uE72E");AddSystem("Sleep","\uE708");AddSystem("Sign out","\uE8AC");AddSystem("Restart","\uE777");AddSystem("Shut down","\uE7E8");
+            RenderShelves();RenderCategories();View(Prefs.ListMode,false);
+        }
+        internal T Get<T>(string name) where T:class {return (T)Window.FindName(name);}
+        private static Brush BrushFor(string color){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(color);b.Freeze();return b;}
+        private static TextBlock Symbol(string text,int size){return new TextBlock{Text=text,FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=size,VerticalAlignment=VerticalAlignment.Center};}
+        private static void Label(DependencyObject element,string name){AutomationProperties.SetName(element,name);}
+        private static void ShowIf(UIElement el,bool visible){el.Visibility=visible?Visibility.Visible:Visibility.Collapsed;}
+        private void Changed(){saver.Stop();saver.Start();}
+        internal void Save(){
+            try{Prefs.Save(settingsPath);}catch(Exception ex){if(ex is IOException || ex is UnauthorizedAccessException){Get<TextBlock>("AppStatus").Text="Could not save preferences: "+ex.Message;ShowIf(Get<TextBlock>("AppStatus"),true);}else throw;}
+        }
+        private void Glass(bool changed){
+            double transparency=Get<Slider>("Transparency").Value,blur=Get<Slider>("Blur").Value;
+            Prefs.Transparency=transparency;Prefs.Blur=blur;
+            Get<System.Windows.Shapes.Rectangle>("Shade").Opacity=1-transparency/100;
+            blurEffect.Radius=blur*.55;
+            Get<TextBlock>("TransparencyValue").Text=Math.Round(transparency)+"%";Get<TextBlock>("BlurValue").Text=Math.Round(blur)+"%";
+            if(changed) Changed();
+        }
+        private void View(bool list,bool save=true){
+            Prefs.ListMode=list;Get<Button>("GridView").Background=list?Brushes.Transparent:Selected;Get<Button>("ListView").Background=list?Selected:Brushes.Transparent;Filter();if(save) Changed();
+        }
+        internal void Refresh(){
+            if(loading) return;
+            loading=true;loadError=null;Filter();
+            catalog.Load(delegate(List<Entry> entries,string error){
+                loading=false;loadError=error;
+                if(error==null){all=entries;refreshed=DateTime.Now;}
+                RenderCategories();RenderShelves();Filter();
+            });
+        }
+        internal void Show(bool capture){
+            if(Window.IsVisible){Desktop.Focus(Window);search.Focus();return;}
+            opening=true;
+            try {
+                var area=Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
+                double dpi=Desktop.Scale(area),w=area.Width/dpi,h=area.Height/dpi;
+                // Keep all three columns reachable on portrait and scaled displays.
+                double scale=Math.Min(1,Math.Min(w/850,h/535));
+                Get<Grid>("Frame").LayoutTransform=new ScaleTransform(scale,scale);
+                double usable=w/scale-80;
+                var left=Get<ColumnDefinition>("LeftCol");var right=Get<ColumnDefinition>("RightCol");
+                left.MaxWidth=Math.Max(left.MinWidth,usable*.36);right.MaxWidth=Math.Max(right.MinWidth,usable*.32);
+                left.Width=new GridLength(Math.Max(left.MinWidth,Math.Min(Prefs.LeftWidth,left.MaxWidth)));
+                right.Width=new GridLength(Math.Max(right.MinWidth,Math.Min(Prefs.RightWidth,right.MaxWidth)));
+                var dock=Get<RowDefinition>("RecentRow");dock.MaxHeight=Math.Max(90,h/scale*.34);dock.Height=new GridLength(Math.Max(dock.MinHeight,Math.Min(Prefs.RecentHeight,dock.MaxHeight)));
+                Get<Image>("Backdrop").Source=null;
+                if(capture)try{Get<Image>("Backdrop").Source=Desktop.Backdrop(area);}catch(System.ComponentModel.Win32Exception){}catch(ArgumentException){}
+                if(Get<Image>("Backdrop").Source==null)Get<Image>("Backdrop").Source=Desktop.Wallpaper();
+                Get<TextBlock>("DateText").Text=DateTime.Today.ToString("D",CultureInfo.CurrentCulture);
+                category="All applications";search.Clear();RenderCategories();Filter();
+                Window.Left=area.Left/dpi;Window.Top=area.Top/dpi;Window.Width=w;Window.Height=h;
+                var hwnd=new WindowInteropHelper(Window).EnsureHandle();
+                Desktop.SetWindowPos(hwnd,new IntPtr(-1),area.Left,area.Top,area.Width,area.Height,0x10);
+                Window.Show();
+                Desktop.SetWindowPos(hwnd,new IntPtr(-1),area.Left,area.Top,area.Width,area.Height,0x40);
+                Desktop.Focus(Window);search.Focus();Keyboard.Focus(search);
+                if((DateTime.Now-refreshed).TotalMinutes>=2) Refresh();
+            } finally {opening=false;}
+        }
+        internal void Hide() {
+            if(!Window.IsVisible || actionPending) return;
+            ResetPointerGesture();
+            Window.Hide();Get<Image>("Backdrop").Source=null;if(Hidden!=null) Hidden();
+        }
+        private bool AnyContextMenuOpen(){return applications.Children.Cast<Button>().Concat(favorites.Children.Cast<Button>()).Concat(recents.Children.Cast<Button>()).Any(b=>b.ContextMenu!=null && b.ContextMenu.IsOpen);}
+        private void OnKey(object sender,KeyEventArgs e){
+            if(e.Key==Key.Escape){if(dragging)ResetPointerGesture();else Hide();e.Handled=true;}
+            else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){search.Focus();search.SelectAll();e.Handled=true;}
+            else if(e.OriginalSource==search && e.Key==Key.Enter && filtered.Count!=0){Launch(filtered[0]);e.Handled=true;}
+            else if(e.OriginalSource==search && e.Key==Key.Down && applications.Children.Count>0){applications.Children[0].Focus();e.Handled=true;}
+        }
+        private void Filter(){
+            string q=search.Text.Trim();
+            filtered=all.Where(x=>(q.Length!=0 || category=="All applications" || x.Category==category) && x.Name.IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0)
+                .OrderByDescending(x=>q.Length!=0 && x.Name.StartsWith(q,StringComparison.CurrentCultureIgnoreCase)).ToList();
+            Get<TextBlock>("AppsTitle").Text=q.Length!=0?"Search results":category;
+            applications.Children.Clear();foreach(var entry in filtered) applications.Children.Add(Tile(entry,Prefs.ListMode?"list":"grid"));
+            SizeTiles();scroll.ScrollToHome();
+            var status=Get<TextBlock>("AppStatus");
+            status.Text=loadError!=null?"Could not read Windows apps. Use Refresh applications in the tray menu.":loading?"Loading applications…":q.Length!=0?"No applications match “"+q+"”.":"No applications found.";
+            ShowIf(status,filtered.Count==0 || loadError!=null);
+        }
+        private void SizeTiles(){
+            if(scroll.ViewportWidth<=1)return;
+            double width=Math.Max(42,scroll.ViewportWidth-2);
+            applications.ItemWidth=Prefs.ListMode?width:width/Math.Max(1,Math.Floor(width/104));
+        }
+        private void RenderCategories(){
+            categories.Children.Clear();
+            var groups=all.GroupBy(x=>x.Category).OrderBy(x=>x.Key=="Other"?1:0).ThenBy(x=>x.Key).ToList();
+            if(category!="All applications" && !groups.Any(x=>x.Key==category))category="All applications";
+            Category("All applications",all.Count);foreach(var group in groups)Category(group.Key,group.Count());
+        }
+        private void Category(string name,int count){
+            var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            grid.Children.Add(new TextBlock{Text=name,TextTrimming=TextTrimming.CharacterEllipsis});
+            var number=new TextBlock{Text=count.ToString(),Foreground=category==name?Accent:Muted,FontSize=12,Margin=new Thickness(5,0,0,0)};
+            Grid.SetColumn(number,1);grid.Children.Add(number);
+            var btn=new Button{Content=grid,HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=name==category?Selected:Brushes.Transparent,
+                Padding=new Thickness(9,7,9,7),Margin=new Thickness(0,1,0,1)};Label(btn,name);
+            btn.Click+=delegate{category=name;search.Clear();RenderCategories();Filter();};categories.Children.Add(btn);
+        }
+        private void RenderShelves(){
+            favorites.Children.Clear();recents.Children.Clear();
+            var map=all.ToDictionary(x=>x.Id,StringComparer.OrdinalIgnoreCase);
+            foreach(string id in Prefs.Favorites){Entry e;if(map.TryGetValue(id,out e)) favorites.Children.Add(Tile(e,"favorite"));}
+            foreach(string id in Prefs.Recent){Entry e;if(map.TryGetValue(id,out e)) recents.Children.Add(Tile(e,"recent"));}
+            ShowIf(Get<TextBlock>("FavEmpty"),favorites.Children.Count==0);ShowIf(Get<TextBlock>("RecentEmpty"),recents.Children.Count==0);
+        }
+        private Button Tile(Entry entry,string kind){
+            bool row=kind=="list",compact=kind=="recent";
+            var content=new StackPanel{Orientation=row?Orientation.Horizontal:Orientation.Vertical};
+            double size=row?26:compact?32:40;
+            FrameworkElement icon;
+            if(entry.Icon!=null) icon=new Image{Source=entry.Icon,Width=size,Height=size,Stretch=Stretch.Uniform};
+            else icon=new Border{Width=size,Height=size,Background=Selected,CornerRadius=new CornerRadius(7),Child=new TextBlock{Text=entry.Name.Substring(0,1),FontSize=size/1.7,Foreground=Accent,HorizontalAlignment=HorizontalAlignment.Center}};
+            icon.Margin=row?new Thickness(0,0,12,0):new Thickness(0,0,0,5);content.Children.Add(icon);
+            var caption=new TextBlock{Text=entry.Name,TextAlignment=row?TextAlignment.Left:TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,
+                TextWrapping=row?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=compact?11.5:12.5,MaxHeight=row?24:34};
+            if(row)caption.SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter()});
+            content.Children.Add(caption);
+            var button=new Button{Content=content,Tag=entry,ToolTip=entry.Name,Padding=row?new Thickness(8,3,8,3):new Thickness(4),
+                Height=row?38:compact?74:94,HorizontalContentAlignment=row?HorizontalAlignment.Left:HorizontalAlignment.Stretch};
+            if(kind=="favorite" || compact) button.Width=compact?78:83;
+            Label(button,entry.Name);button.Click+=delegate{Launch(entry);};
+            button.ContextMenuOpening+=delegate{
+                var menu=button.ContextMenu;menu.Items.Clear();
+                bool pinned=Prefs.Favorites.Contains(entry.Id);
+                var pin=new MenuItem{Header=pinned?"Unpin from favorites":"Pin to favorites"};pin.Click+=delegate{Pin(entry.Id,!pinned);};menu.Items.Add(pin);
+            };
+            button.ContextMenu=new ContextMenu();
+            return button;
+        }
+        private sealed class CaptionWidthConverter:System.Windows.Data.IValueConverter {
+            public object Convert(object value,Type t,object p,CultureInfo c){return Math.Max(20,(double)value-72);}
+            public object ConvertBack(object value,Type t,object p,CultureInfo c){throw new NotSupportedException();}
+        }
+        private void Pin(string id,bool pinned){
+            if(pinned){PlaceFavorite(id,null,false);return;}
+            Prefs.Favorites.RemoveAll(x=>String.Equals(x,id,StringComparison.OrdinalIgnoreCase));RenderShelves();Changed();
+        }
+        private void Launch(Entry entry){
+            if(actionPending)return;
+            Hide();actionPending=true;
+            catalog.Launch(entry,delegate(string error){
+                actionPending=false;
+                if(error==null){
+                    Prefs.Recent.Remove(entry.Id);Prefs.Recent.Insert(0,entry.Id);
+                    if(Prefs.Recent.Count>16)Prefs.Recent.RemoveRange(16,Prefs.Recent.Count-16);
+                    RenderShelves();Changed();
+                }else{Show(false);MessageBox.Show(Window,"Windows could not open "+entry.Name+".\n\n"+error,"Nour Launcher",MessageBoxButton.OK,MessageBoxImage.Information);}
+            });
+        }
+        private void AddSystem(string name,string glyph){
+            var content=new StackPanel{Orientation=Orientation.Horizontal};var icon=Symbol(glyph,15);icon.Foreground=Muted;icon.Margin=new Thickness(0,0,8,0);
+            content.Children.Add(icon);content.Children.Add(new TextBlock{Text=name,FontSize=12});
+            var b=new Button{Content=content,Padding=new Thickness(5,6,5,6),HorizontalContentAlignment=HorizontalAlignment.Left,MinWidth=85};Label(b,name);b.Click+=delegate{SystemAction(name);};Get<WrapPanel>("SystemActions").Children.Add(b);
+        }
+        private void SystemAction(string name){
+            actionPending=true;
+            try {
+                if(name!="Lock" && MessageBox.Show(Window,name+" this PC now?","Nour Launcher",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                actionPending=false;Hide();
+                switch(name){
+                    case "Lock": if(!Desktop.LockWorkStation())throw new InvalidOperationException("Windows could not lock the workstation.");break;
+                    case "Sleep": if(!Forms.Application.SetSuspendState(Forms.PowerState.Suspend,false,false))throw new InvalidOperationException("Sleep is unavailable on this PC.");break;
+                    default: Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),name=="Sign out"?"/l":name=="Restart"?"/r /t 0":"/s /t 0"){UseShellExecute=false,CreateNoWindow=true});break;
+                }
+            } catch(Exception ex){MessageBox.Show(ex.Message,"Nour Launcher");}finally{actionPending=false;}
+        }
+        public void Dispose(){quitting=true;saver.Stop();Save();catalog.Dispose();Window.Close();}
+    }
+}

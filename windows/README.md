@@ -40,7 +40,7 @@ Applications remain available when overview is off. Category folders (optional)
 group installed apps by their existing category; click a folder to open it,
 and use its back button or Esc to return. These are automatic categories, not
 manually created folders. Existing favorites, appearance and recent history are
-retained when their panels are hidden. In clean mode grid view is used.
+retained when their panels are hidden. In clean mode grid view is used. Reset dock appearance or restore default appearance and integration from Settings; these resets retain your pinned items, favorites and startup selection.
 
 Under **Desktop dock**, enable the separate glass dock. Right-click an icon in
 the launcher and select **Pin to desktop dock**, drop files, .lnk shortcuts or

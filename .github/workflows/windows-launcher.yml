@@ -18,3 +18,10 @@ jobs:
       - name: Compile Windows launcher and run checks
         shell: powershell
         run: ./windows/test.ps1
+      - name: Upload tested portable launcher
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nour-Launcher-1.1.0-Windows
+          path: windows/bin/Nour Launcher.exe
+          if-no-files-found: error
+          retention-days: 30

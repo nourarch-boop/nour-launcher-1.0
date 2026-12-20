@@ -53,6 +53,11 @@ namespace NourLauncher {
                 p=Preferences.Read(settings);
                 Check(p.DockEnabled && p.DockItems.Count==1 && p.DockItems[0].Path==file && p.DockPosition=="Left" && !p.DockTopmost,"dock configuration and item persist");
                 Check(p.HideTaskbar && p.DoubleWinInterval==425 && p.IconSize==130,"integration settings persist without altering original appearance");
+                using(var menu=new Menu(settings)){
+                    Call(menu,"ResetAll");
+                    Check(menu.Prefs.ShowOverview && menu.Prefs.ShowCategories && menu.Prefs.ShowFavorites && menu.Prefs.IconSize==100,"restore defaults restores the classic appearance");
+                    Check(!menu.Prefs.HideTaskbar && !menu.Prefs.DockEnabled && menu.Prefs.DockItems.Count==1,"default reset disables optional desktop features but keeps pinned shortcuts");
+                }
                 Console.WriteLine(count+" layout and desktop checks passed");return 0;
             }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
             finally{try{Directory.Delete(directory,true);}catch(IOException){}}

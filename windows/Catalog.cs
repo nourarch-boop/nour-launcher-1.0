@@ -16,6 +16,8 @@ namespace NourLauncher {
         public string Name { get; set; }
         public string Id { get; set; }
         public string Category { get; set; }
+        public string NoticeKey { get; set; }
+        public bool RecentShortcut { get; set; }
         public BitmapSource Icon { get; set; }
     }
 
@@ -44,6 +46,7 @@ namespace NourLauncher {
                     if (shell == null) shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true));
                     dynamic folder = shell.NameSpace("shell:AppsFolder");
                     if (folder == null) throw new InvalidOperationException("Windows could not open the Applications folder.");
+                    var shortcuts=ReadStartMenuShortcuts();
                     dynamic listing = folder.Items();
                     foreach (dynamic item in listing) {
                         try {
@@ -52,8 +55,35 @@ namespace NourLauncher {
                             next.Add(id,(object)item);
                             BitmapSource icon=null;
                             if(id.Contains("!")) icon=PackageIcon((string)item.ExtendedProperty("System.AppUserModel.PackageInstallPath"),id);
-                            result.Add(new Entry { Id=id, Name=name, Category=Classify(name), Icon=icon??ShellIcon((object)item) });
+                            Shortcut shortcut;
+                            shortcuts.TryGetValue(name,out shortcut);
+                            result.Add(new Entry { Id=id, Name=name, Category=Classify(name), Icon=icon??ShellIcon((object)item),
+                                NoticeKey=shortcut==null?"app:"+id:shortcut.Key, RecentShortcut=shortcut!=null && shortcut.Recent });
                         } catch (COMException) { /* An application can disappear during enumeration. */ }
+                    }
+                    // Start Menu links may take time to appear in AppsFolder. Surface valid executable
+                    // shortcuts immediately, using the same notice identity when the shell indexes them.
+                    var names=new HashSet<string>(result.Select(e=>e.Name),StringComparer.OrdinalIgnoreCase);
+                    foreach(var shortcut in shortcuts.Values) {
+                        if(names.Contains(shortcut.Name))continue;
+                        try {
+                            dynamic parent=shell.NameSpace(Path.GetDirectoryName(shortcut.Path));
+                            if(parent==null)continue;
+                            dynamic item=parent.ParseName(Path.GetFileName(shortcut.Path));
+                            if(item==null || !(bool)item.IsLink)continue;
+                            string target=(string)item.GetLink.Path;
+                            if(String.IsNullOrWhiteSpace(target) || !File.Exists(target) || !String.Equals(Path.GetExtension(target),".exe",StringComparison.OrdinalIgnoreCase))continue;
+                            string executable=Path.GetFileNameWithoutExtension(target);
+                            if(shortcut.Name.StartsWith("Uninstall",StringComparison.OrdinalIgnoreCase) ||
+                                executable.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || executable.StartsWith("uninstall",StringComparison.OrdinalIgnoreCase))continue;
+                            string id=shortcut.Key;
+                            if(!next.ContainsKey(id))next.Add(id,(object)item);
+                            result.Add(new Entry { Id=id, Name=shortcut.Name, Category=Classify(shortcut.Name), Icon=ShellIcon((object)item),
+                                NoticeKey=shortcut.Key, RecentShortcut=shortcut.Recent });
+                            names.Add(shortcut.Name);
+                        } catch (COMException) { /* A shortcut may disappear mid-scan. */ }
+                          catch (IOException) { } catch (UnauthorizedAccessException) { }
+                          catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
                     }
                     items.Clear();
                     foreach (var pair in next) items.Add(pair.Key,pair.Value);
@@ -75,6 +105,32 @@ namespace NourLauncher {
         }
         public void Dispose() { worker.BeginInvokeShutdown(DispatcherPriority.Background); }
 
+        private sealed class Shortcut {
+            internal string Name,Path;
+            internal bool Recent;
+            internal string Key {get{return "shortcut:"+Path;}}
+        }
+        internal static IEnumerable<string> StartMenuRoots() {
+            return new[]{Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)}
+                .Where(x=>!String.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+        private static Dictionary<string,Shortcut> ReadStartMenuShortcuts() {
+            var links=new Dictionary<string,Shortcut>(StringComparer.OrdinalIgnoreCase);
+            var since=DateTime.UtcNow.AddDays(-1);
+            foreach(string root in StartMenuRoots()) {
+                if(!Directory.Exists(root))continue;
+                try {
+                    foreach(string path in Directory.EnumerateFiles(root,"*.lnk",SearchOption.AllDirectories)) {
+                        try {
+                            string name=Path.GetFileNameWithoutExtension(path);
+                            if(!links.ContainsKey(name))links.Add(name,new Shortcut{Name=name,Path=path,Recent=File.GetCreationTimeUtc(path)>=since});
+                        }catch(IOException){}catch(UnauthorizedAccessException){}
+                    }
+                }catch(IOException){}catch(UnauthorizedAccessException){}
+            }
+            return links;
+        }
         private static readonly string[][] groups = {
             new[]{"Nour apps","nour ","aural player"},
             new[]{"Internet","browser","edge","firefox","chrome","brave","opera","vivaldi"},

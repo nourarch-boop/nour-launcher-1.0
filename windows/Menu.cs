@@ -24,7 +24,9 @@ namespace NourLauncher {
         internal readonly Preferences Prefs;
         private readonly string settingsPath;
         private readonly Catalog catalog;
-        private readonly DispatcherTimer saver;
+        private readonly DispatcherTimer saver, catalogRefresh;
+        private readonly List<FileSystemWatcher> shortcutWatchers=new List<FileSystemWatcher>();
+        private bool refreshPending;
         private readonly BlurEffect blurEffect=new BlurEffect();
         private readonly TextBox search;
         private readonly WrapPanel applications,favorites;
@@ -39,12 +41,15 @@ namespace NourLauncher {
         internal bool CanRestart {get{return !dragging && !actionPending && Window.IsEnabled;}}
         internal Menu(string settingsPath) {
             this.settingsPath=settingsPath; Prefs=Preferences.Read(settingsPath);
+            if(Prefs.NewApps==null)Prefs.NewApps=new NewAppTracker();
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.xaml")) Window=(Window)XamlReader.Load(stream);
             search=Get<TextBox>("Search");applications=Get<WrapPanel>("Applications");favorites=Get<WrapPanel>("Favorites");
             recents=Get<StackPanel>("RecentApps");categories=Get<StackPanel>("Categories");scroll=Get<ScrollViewer>("AppScroll");
             catalog=new Catalog(Window.Dispatcher);
             saver=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
             saver.Tick+=delegate{saver.Stop();Save();};
+            catalogRefresh=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(900)};
+            catalogRefresh.Tick+=delegate{catalogRefresh.Stop();if(quitting)return;if(loading || dragging || actionPending){catalogRefresh.Start();return;}refreshPending=false;Refresh();};
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.png")){
                 var bmp=new BitmapImage();bmp.BeginInit();bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.StreamSource=stream;bmp.EndInit();bmp.Freeze();Get<Image>("Brand").Source=bmp;
             }
@@ -81,6 +86,7 @@ namespace NourLauncher {
             BindPointerGestures();
             AddSystem("Lock","\uE72E");AddSystem("Sleep","\uE708");AddSystem("Sign out","\uE8AC");AddSystem("Restart","\uE777");AddSystem("Shut down","\uE7E8");
             RenderShelves();RenderCategories();View(Prefs.ListMode,false);
+            WatchStartMenus();Refresh();
         }
         internal T Get<T>(string name) where T:class {return (T)Window.FindName(name);}
         private static Brush BrushFor(string color){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(color);b.Freeze();return b;}
@@ -102,13 +108,44 @@ namespace NourLauncher {
         private void View(bool list,bool save=true){
             Prefs.ListMode=list;Get<Button>("GridView").Background=list?Brushes.Transparent:Selected;Get<Button>("ListView").Background=list?Selected:Brushes.Transparent;Filter();if(save) Changed();
         }
+        private void WatchStartMenus(){
+            foreach(string root in Catalog.StartMenuRoots()) {
+                try{
+                    if(!Directory.Exists(root))continue;
+                    var watcher=new FileSystemWatcher(root,"*.lnk"){IncludeSubdirectories=true,
+                        NotifyFilter=NotifyFilters.FileName|NotifyFilters.DirectoryName|NotifyFilters.LastWrite|NotifyFilters.CreationTime};
+                    FileSystemEventHandler changed=delegate{QueueCatalogRefresh();};
+                    watcher.Created+=changed;watcher.Deleted+=changed;watcher.Changed+=changed;
+                    watcher.Renamed+=delegate{QueueCatalogRefresh();};watcher.Error+=delegate{QueueCatalogRefresh();};
+                    watcher.EnableRaisingEvents=true;shortcutWatchers.Add(watcher);
+                }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
+            }
+        }
+        private void QueueCatalogRefresh(){
+            if(Window.Dispatcher.HasShutdownStarted)return;
+            Window.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+                if(quitting)return;refreshPending=true;catalogRefresh.Stop();catalogRefresh.Start();
+            }));
+        }
         internal void Refresh(){
             if(loading) return;
-            loading=true;loadError=null;Filter();
+            loading=true;loadError=null;if(all.Count==0)Filter();
             catalog.Load(delegate(List<Entry> entries,string error){
                 loading=false;loadError=error;
-                if(error==null){all=entries;refreshed=DateTime.Now;}
+                if(quitting)return;
+                if(error==null){
+                    all=entries;refreshed=DateTime.Now;
+                    // A freshly created shortcut may get a different launch ID after AppsFolder indexes it.
+                    // Migrate favorite/recent references while retaining the stable new-app notice identity.
+                    var aliases=entries.Where(x=>x.NoticeKey!=x.Id && !String.IsNullOrEmpty(x.NoticeKey))
+                        .GroupBy(x=>x.NoticeKey,StringComparer.OrdinalIgnoreCase)
+                        .ToDictionary(x=>x.Key,x=>x.First().Id,StringComparer.OrdinalIgnoreCase);
+                    bool changed=NormalizeShelfIds(Prefs.Favorites,aliases)|NormalizeShelfIds(Prefs.Recent,aliases);
+                    changed|=Prefs.NewApps.Observe(entries.Select(x=>x.NoticeKey),entries.Where(x=>x.RecentShortcut).Select(x=>x.NoticeKey));
+                    if(changed)Save();
+                }
                 RenderCategories();RenderShelves();Filter();
+                if(refreshPending){catalogRefresh.Stop();catalogRefresh.Start();}
             });
         }
         internal void Show(bool capture){
@@ -137,7 +174,7 @@ namespace NourLauncher {
                 Window.Show();
                 Desktop.SetWindowPos(hwnd,new IntPtr(-1),area.Left,area.Top,area.Width,area.Height,0x40);
                 Desktop.Focus(Window);search.Focus();Keyboard.Focus(search);
-                if((DateTime.Now-refreshed).TotalMinutes>=2) Refresh();
+                if((DateTime.Now-refreshed).TotalSeconds>=10) Refresh();
             } finally {opening=false;}
         }
         internal void Hide() {
@@ -172,16 +209,31 @@ namespace NourLauncher {
             categories.Children.Clear();
             var groups=all.GroupBy(x=>x.Category).OrderBy(x=>x.Key=="Other"?1:0).ThenBy(x=>x.Key).ToList();
             if(category!="All applications" && !groups.Any(x=>x.Key==category))category="All applications";
-            Category("All applications",all.Count);foreach(var group in groups)Category(group.Key,group.Count());
+            Category("All applications",all.Count,0);foreach(var group in groups)Category(group.Key,group.Count(),group.Count(x=>Prefs.NewApps.IsUnread(x.NoticeKey)));
         }
-        private void Category(string name,int count){
-            var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        private void Category(string name,int count,int newCount){
+            var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             grid.Children.Add(new TextBlock{Text=name,TextTrimming=TextTrimming.CharacterEllipsis});
             var number=new TextBlock{Text=count.ToString(),Foreground=category==name?Accent:Muted,FontSize=12,Margin=new Thickness(5,0,0,0)};
-            Grid.SetColumn(number,1);grid.Children.Add(number);
+            Grid.SetColumn(number,2);grid.Children.Add(number);
+            if(newCount>0){
+                var dot=new System.Windows.Shapes.Ellipse{Width=8,Height=8,Fill=BrushFor("#58E694"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,5,0),IsHitTestVisible=false,
+                    Effect=new DropShadowEffect{Color=Colors.LimeGreen,BlurRadius=9,ShadowDepth=0,Opacity=.7}};
+                Grid.SetColumn(dot,1);grid.Children.Add(dot);
+            }
             var btn=new Button{Content=grid,HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=name==category?Selected:Brushes.Transparent,
                 Padding=new Thickness(9,7,9,7),Margin=new Thickness(0,1,0,1)};Label(btn,name);
-            btn.Click+=delegate{category=name;search.Clear();RenderCategories();Filter();};categories.Children.Add(btn);
+            if(newCount>0){string hint=newCount==1?"1 newly installed app":newCount+" newly installed apps";btn.ToolTip=hint;AutomationProperties.SetHelpText(btn,hint);}
+            btn.Click+=delegate{
+                category=name;
+                if(name!="All applications" && Prefs.NewApps.Acknowledge(all.Where(x=>x.Category==name).Select(x=>x.NoticeKey)))Save();
+                search.Clear();RenderCategories();Filter();
+            };categories.Children.Add(btn);
+        }
+        private static bool NormalizeShelfIds(List<string> shelf,Dictionary<string,string> aliases){
+            var normalized=shelf.Select(id=>{string current;return aliases.TryGetValue(id,out current)?current:id;}).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if(shelf.SequenceEqual(normalized,StringComparer.OrdinalIgnoreCase))return false;
+            shelf.Clear();shelf.AddRange(normalized);return true;
         }
         private void RenderShelves(){
             favorites.Children.Clear();recents.Children.Clear();
@@ -251,6 +303,6 @@ namespace NourLauncher {
                 }
             } catch(Exception ex){MessageBox.Show(ex.Message,"Nour Launcher");}finally{actionPending=false;}
         }
-        public void Dispose(){quitting=true;saver.Stop();Save();catalog.Dispose();Window.Close();}
+        public void Dispose(){quitting=true;saver.Stop();catalogRefresh.Stop();foreach(var watcher in shortcutWatchers)watcher.Dispose();shortcutWatchers.Clear();Save();catalog.Dispose();Window.Close();}
     }
 }

@@ -19,7 +19,7 @@ namespace NourLauncher {
         public List<string> Favorites = new List<string>();
         public List<string> Recent = new List<string>();
         public NewAppTracker NewApps = new NewAppTracker();
-        public double Transparency=30, Blur=25, LeftWidth=262, RightWidth=254, RecentHeight=132;
+        public double Transparency=30, Blur=25, IconSize=100, LeftWidth=262, RightWidth=254, RecentHeight=132;
         public bool ListMode=false, UseStart=true;
         internal static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nour Launcher","settings.xml"); } }
         internal static Preferences Read(string path) {

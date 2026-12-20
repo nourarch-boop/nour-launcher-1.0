@@ -57,6 +57,8 @@ namespace NourLauncher {
             Get<Slider>("Transparency").Value=Prefs.Transparency;Get<Slider>("Blur").Value=Prefs.Blur;
             Get<Slider>("Transparency").ValueChanged+=delegate{Glass(true);};
             Get<Slider>("Blur").ValueChanged+=delegate{Glass(true);};Glass(false);
+            Get<Slider>("IconSize").Value=Math.Max(60,Math.Min(160,Double.IsNaN(Prefs.IconSize)?100:Prefs.IconSize));
+            Get<Slider>("IconSize").ValueChanged+=delegate{ResizeIcons(true);};ResizeIcons(false);
             Get<Button>("CloseMenu").Click+=delegate{Hide();};
             Get<Button>("ListView").Click+=delegate{View(true);};
             Get<Button>("GridView").Click+=delegate{View(false);};
@@ -203,7 +205,7 @@ namespace NourLauncher {
         private void SizeTiles(){
             if(scroll.ViewportWidth<=1)return;
             double width=Math.Max(42,scroll.ViewportWidth-2);
-            applications.ItemWidth=Prefs.ListMode?width:width/Math.Max(1,Math.Floor(width/104));
+            applications.ItemWidth=Prefs.ListMode?width:width/Math.Max(1,Math.Floor(width/(104+40*(IconScale-1))));
         }
         private void RenderCategories(){
             categories.Children.Clear();
@@ -245,18 +247,18 @@ namespace NourLauncher {
         private Button Tile(Entry entry,string kind){
             bool row=kind=="list",compact=kind=="recent";
             var content=new StackPanel{Orientation=row?Orientation.Horizontal:Orientation.Vertical};
-            double size=row?26:compact?32:40;
+            double size=(row?26:compact?32:40)*IconScale;
             FrameworkElement icon;
             if(entry.Icon!=null) icon=new Image{Source=entry.Icon,Width=size,Height=size,Stretch=Stretch.Uniform};
             else icon=new Border{Width=size,Height=size,Background=Selected,CornerRadius=new CornerRadius(7),Child=new TextBlock{Text=entry.Name.Substring(0,1),FontSize=size/1.7,Foreground=Accent,HorizontalAlignment=HorizontalAlignment.Center}};
             icon.Margin=row?new Thickness(0,0,12,0):new Thickness(0,0,0,5);content.Children.Add(icon);
             var caption=new TextBlock{Text=entry.Name,TextAlignment=row?TextAlignment.Left:TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,
                 TextWrapping=row?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=compact?11.5:12.5,MaxHeight=row?24:34};
-            if(row)caption.SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter()});
+            if(row)caption.SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter(),ConverterParameter=size});
             content.Children.Add(caption);
             var button=new Button{Content=content,Tag=entry,ToolTip=entry.Name,Padding=row?new Thickness(8,3,8,3):new Thickness(4),
                 Height=row?38:compact?74:94,HorizontalContentAlignment=row?HorizontalAlignment.Left:HorizontalAlignment.Stretch};
-            if(kind=="favorite" || compact) button.Width=compact?78:83;
+            SizeTile(button,kind);
             Label(button,entry.Name);button.Click+=delegate{Launch(entry);};
             button.ContextMenuOpening+=delegate{
                 var menu=button.ContextMenu;menu.Items.Clear();
@@ -266,8 +268,32 @@ namespace NourLauncher {
             button.ContextMenu=new ContextMenu();
             return button;
         }
+        private double IconScale {get{return Prefs.IconSize/100.0;}}
+        private void ResizeIcons(bool save){
+            Prefs.IconSize=Get<Slider>("IconSize").Value;
+            Get<TextBlock>("IconSizeValue").Text=Math.Round(Prefs.IconSize)+"%";
+            foreach(Button b in applications.Children)SizeTile(b,Prefs.ListMode?"list":"grid");
+            foreach(Button b in favorites.Children)SizeTile(b,"favorite");
+            foreach(Button b in recents.Children)SizeTile(b,"recent");
+            SizeTiles();
+            var dock=Get<RowDefinition>("RecentRow");
+            dock.MinHeight=IconScale>1?Math.Min(dock.MaxHeight,106+32*(IconScale-1)):78;
+            if(save)Changed();
+        }
+        private void SizeTile(Button button,string kind){
+            bool row=kind=="list",compact=kind=="recent";
+            double baseline=row?26:compact?32:40,size=baseline*IconScale,delta=size-baseline;
+            var content=(StackPanel)button.Content;
+            var icon=(FrameworkElement)content.Children[0];
+            icon.Width=size;icon.Height=size;
+            var fallback=icon as Border;
+            if(fallback!=null)((TextBlock)fallback.Child).FontSize=size/1.7;
+            button.Height=(row?38:compact?74:94)+delta;
+            if(kind=="favorite" || compact)button.Width=(compact?78:83)+delta;
+            if(row)((TextBlock)content.Children[1]).SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter(),ConverterParameter=size});
+        }
         private sealed class CaptionWidthConverter:System.Windows.Data.IValueConverter {
-            public object Convert(object value,Type t,object p,CultureInfo c){return Math.Max(20,(double)value-72);}
+            public object Convert(object value,Type t,object p,CultureInfo c){return Math.Max(20,(double)value-46-(double)p);}
             public object ConvertBack(object value,Type t,object p,CultureInfo c){throw new NotSupportedException();}
         }
         private void Pin(string id,bool pinned){

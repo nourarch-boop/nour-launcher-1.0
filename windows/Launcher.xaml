@@ -90,7 +90,9 @@
       <Grid><TextBlock Text="Transparency"/><TextBlock Name="TransparencyValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
       <Slider Name="Transparency" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Transparency" Margin="0,5,0,11"/>
       <Grid><TextBlock Text="Blur"/><TextBlock Name="BlurValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-      <Slider Name="Blur" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur" Margin="0,5,0,0"/>
+      <Slider Name="Blur" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur" Margin="0,5,0,11"/>
+      <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
+      <Slider Name="IconSize" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size" Margin="0,5,0,0"/>
      </StackPanel></Border>
     </Grid>
    </Grid>

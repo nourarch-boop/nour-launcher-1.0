@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Nour Launcher" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="True" Topmost="True"
- Background="#121C28" Foreground="#FFF6F8FA" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+ AllowsTransparency="True" Background="Transparent" Foreground="#FFF6F8FA" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
  WindowStartupLocation="Manual" Width="1280" Height="800">
  <Window.Resources>
   <SolidColorBrush x:Key="Soft" Color="#C8D4DE"/>
@@ -27,11 +27,44 @@
   <Style x:Key="Quiet" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
   <Style x:Key="Splitter" TargetType="GridSplitter"><Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/><Setter Property="ShowsPreview" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GridSplitter"><Grid Background="Transparent"><Border x:Name="Grip" Background="#3BBDCAD3" CornerRadius="2" Width="3" Height="35" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#A4EEE0"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="Symbol" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+  <Style x:Key="SettingsSlider" TargetType="Slider">
+   <Setter Property="IsMoveToPointEnabled" Value="True"/>
+   <Setter Property="Height" Value="24"/>
+   <Setter Property="Background" Value="#485968"/>
+   <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+    <Grid Background="Transparent" Cursor="Hand">
+     <Border x:Name="Rail" Background="{TemplateBinding Background}" Height="5" CornerRadius="5" Margin="8,0"/>
+     <Track x:Name="PART_Track" VerticalAlignment="Center">
+      <Track.DecreaseRepeatButton>
+       <RepeatButton Focusable="False" Command="Slider.DecreaseLarge" Background="{TemplateBinding Foreground}">
+        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
+         <Border Background="{TemplateBinding Background}" Margin="8,0,-1,0" Height="5" CornerRadius="3"/>
+        </ControlTemplate></RepeatButton.Template>
+       </RepeatButton>
+      </Track.DecreaseRepeatButton>
+      <Track.Thumb>
+       <Thumb Width="16" Height="16" Focusable="False">
+        <Thumb.Template><ControlTemplate TargetType="Thumb">
+         <Grid><Ellipse Fill="#F9FCFF" Stroke="#6630414D"/><Ellipse Margin="4" Fill="#203643"/></Grid>
+        </ControlTemplate></Thumb.Template>
+       </Thumb>
+      </Track.Thumb>
+     </Track>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="Tag" Value="Hue"><Setter TargetName="Rail" Property="Height" Value="10"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="White"/><Setter TargetName="Rail" Property="BorderThickness" Value="1"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
  </Window.Resources>
- <Grid ClipToBounds="True">
-  <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#314B58"/><GradientStop Color="#172736" Offset=".48"/><GradientStop Color="#233446" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
-  <Image Name="Backdrop" Stretch="Fill" IsHitTestVisible="False"/>
-  <Rectangle Name="Shade" Fill="#0E1722" Opacity=".70" IsHitTestVisible="False"/>
+ <Grid Name="Surface" ClipToBounds="True" Background="#121C28">
+  <Grid Name="GlassLayer" IsHitTestVisible="False">
+   <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#314B58"/><GradientStop Color="#172736" Offset=".48"/><GradientStop Color="#233446" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+   <Image Name="Backdrop" Stretch="Fill"/>
+   <Rectangle Name="Shade" Fill="#0E1722" Opacity=".70"/>
+  </Grid>
   <Grid Name="Frame" Margin="32,24">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <Grid Margin="0,0,0,19">
@@ -56,7 +89,7 @@
        <TextBlock Name="DateText" Style="{StaticResource Quiet}" Margin="0,0,0,5"/>
        <Grid Margin="0,0,0,14">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock Name="AppsTitle" Text="All applications" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="AppsTitle" Text="Nour apps" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
         <Border Grid.Column="1" CornerRadius="8" Background="#55202F3E" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
          <Button Name="GridView" Padding="6,5" ToolTip="Grid view" AutomationProperties.Name="Grid view"><TextBlock Style="{StaticResource Symbol}" Text="&#xECA5;"/></Button>
          <Button Name="ListView" Padding="6,5" ToolTip="List view" AutomationProperties.Name="List view"><TextBlock Style="{StaticResource Symbol}" Text="&#xEA37;"/></Button>
@@ -86,15 +119,82 @@
       <TextBlock DockPanel.Dock="Top" Text="Categories" Style="{StaticResource Heading}" Margin="4,0,0,9"/>
       <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><StackPanel Name="Categories"/></ScrollViewer>
      </DockPanel></Border>
-     <Border Grid.Row="4" Style="{StaticResource Panel}"><StackPanel>
-      <Grid><TextBlock Text="Transparency"/><TextBlock Name="TransparencyValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-      <Slider Name="Transparency" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Transparency" Margin="0,5,0,11"/>
-      <Grid><TextBlock Text="Blur"/><TextBlock Name="BlurValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-      <Slider Name="Blur" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur" Margin="0,5,0,11"/>
-      <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-      <Slider Name="IconSize" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size" Margin="0,5,0,0"/>
-     </StackPanel></Border>
+     <Border Grid.Row="4" Style="{StaticResource Panel}" Padding="4" CornerRadius="13">
+      <Button Name="SettingsButton" AutomationProperties.Name="Settings" Height="40" HorizontalContentAlignment="Stretch" Padding="11,0">
+       <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Symbol}" Text="&#xE713;" Foreground="{StaticResource Accent}" Margin="0,0,10,0"/>
+        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" Text="&#xE70E;" FontSize="12" Foreground="{StaticResource Soft}"/>
+        <TextBlock Text="Settings" FontWeight="SemiBold"/>
+       </DockPanel>
+      </Button>
+     </Border>
     </Grid>
+   </Grid>
+   <Grid Name="SettingsLayer" Grid.RowSpan="2" Background="Transparent" Visibility="Collapsed">
+    <Border Name="SettingsPanel" Width="370" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="0,0,0,60" Padding="20,15,20,15" CornerRadius="18" Background="#FF1D2A38"
+            BorderBrush="#565D7B8D" BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+     <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity=".32"/></Border.Effect>
+     <DockPanel>
+      <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+       <TextBlock Text="Settings" Style="{StaticResource Heading}" FontSize="20"/>
+       <Button Name="CloseSettings" ToolTip="Close settings (Esc)" AutomationProperties.Name="Close settings" Width="32" Height="32" HorizontalAlignment="Right" Padding="0">
+        <TextBlock Style="{StaticResource Symbol}" FontSize="14" Text="&#xE8BB;"/>
+       </Button>
+      </Grid>
+      <ScrollViewer Name="SettingsScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+       <StackPanel Margin="1,0,1,0">
+        <TextBlock Text="Background color" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <Grid Name="ColorField" Height="132" Focusable="True" Cursor="Cross" Background="Transparent"
+              AutomationProperties.Name="Saturation and brightness" AutomationProperties.HelpText="Use left and right for saturation, up and down for brightness.">
+         <Rectangle Name="PureHue" RadiusX="8" RadiusY="8"/>
+         <Rectangle RadiusX="8" RadiusY="8"><Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="White"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
+         </Rectangle.Fill></Rectangle>
+         <Rectangle RadiusX="8" RadiusY="8"><Rectangle.Fill>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00000000"/><GradientStop Color="Black" Offset="1"/></LinearGradientBrush>
+         </Rectangle.Fill></Rectangle>
+         <Canvas IsHitTestVisible="False">
+          <Grid Name="ColorMarker" Width="16" Height="16">
+           <Ellipse Stroke="#A0000000" StrokeThickness="4"/>
+           <Ellipse Stroke="White" StrokeThickness="2" Margin="1"/>
+          </Grid>
+         </Canvas>
+        </Grid>
+        <Slider Name="Hue" Tag="Hue" Minimum="0" Maximum="360" LargeChange="15" Margin="-6,8,-6,8" Style="{StaticResource SettingsSlider}" Foreground="Transparent" AutomationProperties.Name="Hue">
+         <Slider.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+          <GradientStop Color="#FF0000"/><GradientStop Color="#FFFF00" Offset=".16667"/><GradientStop Color="#00FF00" Offset=".33333"/>
+          <GradientStop Color="#00FFFF" Offset=".5"/><GradientStop Color="#0000FF" Offset=".66667"/><GradientStop Color="#FF00FF" Offset=".83333"/><GradientStop Color="#FF0000" Offset="1"/>
+         </LinearGradientBrush></Slider.Background>
+        </Slider>
+        <UniformGrid Name="ColorPresets" Rows="1" Margin="-4,0,-4,10"/>
+        <Grid>
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+         <Border Name="HexBorder" Background="#121E2A" Padding="8,5" CornerRadius="8" BorderThickness="1">
+          <Border.Style><Style TargetType="Border">
+           <Setter Property="BorderBrush" Value="#465A6B"/>
+           <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger></Style.Triggers>
+          </Style></Border.Style>
+          <DockPanel>
+           <Border Name="ColorPreview" DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="5" BorderBrush="#70FFFFFF" BorderThickness="1" Margin="0,0,10,0"/>
+           <TextBox Name="ColorHex" AutomationProperties.Name="Background color hex code" ToolTip="Enter a hex color such as #0E1722"
+                    VerticalContentAlignment="Center" FontFamily="Consolas" FontSize="15" MaxLength="7" CharacterCasing="Upper"
+                    Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"/>
+          </DockPanel>
+         </Border>
+         <Button Grid.Column="1" Name="ResetColor" Content="Reset color" Foreground="{StaticResource Accent}" ToolTip="Restore the original background color" Margin="10,0,0,0" Padding="11,0" Background="#263E50"/>
+        </Grid>
+        <Border Height="1" Background="#334B6172" Margin="0,17,0,14"/>
+        <Grid><TextBlock Text="Transparency"/><TextBlock Name="TransparencyValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
+        <Slider Name="Transparency" Style="{StaticResource SettingsSlider}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Transparency" Margin="-6,2,-6,9"/>
+        <Grid><TextBlock Text="Blur"/><TextBlock Name="BlurValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
+        <Slider Name="Blur" Style="{StaticResource SettingsSlider}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur" Margin="-6,2,-6,9"/>
+        <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
+        <Slider Name="IconSize" Style="{StaticResource SettingsSlider}" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size" Margin="-6,2,-6,0"/>
+       </StackPanel>
+      </ScrollViewer>
+     </DockPanel>
+    </Border>
    </Grid>
   </Grid>
   <Canvas Name="DragLayer" IsHitTestVisible="False" ClipToBounds="True">

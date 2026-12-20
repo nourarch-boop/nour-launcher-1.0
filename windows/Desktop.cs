@@ -19,6 +19,8 @@ namespace NourLauncher {
         public List<string> Favorites = new List<string>();
         public List<string> Recent = new List<string>();
         public NewAppTracker NewApps = new NewAppTracker();
+        internal const string DefaultColor="#0E1722";
+        public string BackgroundColor=DefaultColor;
         public double Transparency=30, Blur=25, IconSize=100, LeftWidth=262, RightWidth=254, RecentHeight=132;
         public bool ListMode=false, UseStart=true;
         internal static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nour Launcher","settings.xml"); } }

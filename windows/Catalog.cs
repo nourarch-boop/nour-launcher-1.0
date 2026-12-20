@@ -23,6 +23,7 @@ namespace NourLauncher {
 
     // Keep Shell automation objects on one apartment. Only frozen bitmaps and metadata cross threads.
     internal sealed class Catalog : IDisposable {
+        internal const string NourCategory="Nour apps";
         private Dispatcher worker;
         private readonly Dispatcher ui;
         private readonly Dictionary<string,object> items = new Dictionary<string,object>(StringComparer.OrdinalIgnoreCase);
@@ -132,7 +133,7 @@ namespace NourLauncher {
             return links;
         }
         private static readonly string[][] groups = {
-            new[]{"Nour apps","nour ","aural player"},
+            new[]{NourCategory,"nour ","aural player"},
             new[]{"Internet","browser","edge","firefox","chrome","brave","opera","vivaldi"},
             new[]{"Communication","outlook","teams","mail","whatsapp","discord","zoom","telegram","skype","slack","phone link"},
             new[]{"Creative","photos","camera","paint","illustrator","photoshop","sketch","figma","blender","lightroom","designer","artcraft","clipchamp","inkscape","gimp"},

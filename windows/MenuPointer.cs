@@ -18,6 +18,7 @@ namespace NourLauncher {
             favoritesCard=Get<Border>("FavCard");searchCard=Get<Border>("SearchCard");
             dragBadge=Get<Border>("DragBadge");dropMarker=Get<Border>("DropMarker");dragLayer=Get<Canvas>("DragLayer");
             Window.PreviewMouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e){
+                if(SettingsOpen || e.Handled)return;
                 BeginPointer(e.GetPosition(Window));
             };
             Window.PreviewMouseMove+=delegate(object sender,MouseEventArgs e){

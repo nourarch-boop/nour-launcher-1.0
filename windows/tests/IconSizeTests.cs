@@ -22,7 +22,8 @@ namespace NourLauncher {
             using(var menu=new Menu(path)){
                 var entry=new Entry{Id="a",Name="Sample application",Category="Other",NoticeKey="a"};
                 typeof(Menu).GetField("all",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(menu,new List<Entry>{entry});
-                menu.Prefs.Favorites.Add("a");menu.Prefs.Recent.Add("a");Call(menu,"RenderShelves");Call(menu,"Filter");
+                menu.Prefs.Favorites.Add("a");menu.Prefs.Recent.Add("a");Call(menu,"RenderCatalog");
+                Check(menu.Get<TextBlock>("AppsTitle").Text=="All applications","an installation without Nour apps still shows its catalog");
                 var grid=menu.Get<WrapPanel>("Applications");var fav=menu.Get<WrapPanel>("Favorites");var recent=menu.Get<StackPanel>("RecentApps");var slider=menu.Get<Slider>("IconSize");
                 Check(Size(grid)==40 && Size(fav)==40 && Size(recent)==32,"default icon sizes preserved");
                 var original=grid.Children[0];slider.Value=160;

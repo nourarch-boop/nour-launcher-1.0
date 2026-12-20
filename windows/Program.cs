@@ -12,7 +12,7 @@ using Forms=System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("Nour Launcher")]
 [assembly:System.Reflection.AssemblyDescription("Full-screen application launcher for Windows")]
 [assembly:System.Reflection.AssemblyProduct("Nour Launcher")]
-[assembly:System.Reflection.AssemblyVersion("1.0.6.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.9.0")]
 
 namespace NourLauncher {
     internal sealed class Host:IDisposable {
@@ -32,7 +32,10 @@ namespace NourLauncher {
             integration=new StartIntegration(menu.Window.Dispatcher,delegate{
                 lastKeyOpen=DateTime.UtcNow;Toggle();
             },Open,delegate(IntPtr window){
-                if((DateTime.UtcNow-lastKeyOpen).TotalMilliseconds<450 && menu.Window.IsVisible){Desktop.Focus(menu.Window);return;}
+                if((DateTime.UtcNow-lastKeyOpen).TotalMilliseconds<450 && menu.Window.IsVisible){
+                    if(menu.IsOpen)Desktop.Focus(menu.Window);
+                    return;
+                }
                 // Native Start dismisses itself when focus moves to our launcher.
                 if(menu.Window.IsEnabled)menu.Show(false);
             });
@@ -82,7 +85,7 @@ namespace NourLauncher {
             start.Checked=enable;
             if(menu.Prefs.UseStart!=enable){menu.Prefs.UseStart=enable;menu.Save();}
         }
-        private void Toggle(){if(menu.Window.IsVisible) menu.Hide();else Open();}
+        private void Toggle(){if(menu.IsOpen) menu.Hide();else Open();}
         internal void Open(){if(menu.Window.IsEnabled)menu.Show(true);}
         public void Dispose(){updates.Stop();integration.Dispose();tray.Visible=false;tray.Dispose();options.Dispose();if(icon!=null)icon.Dispose();menu.Dispose();}
     }

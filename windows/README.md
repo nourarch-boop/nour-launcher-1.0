@@ -4,7 +4,9 @@ A portable Windows version of [Nour Launcher 1.0 for KDE Plasma](https://github.
 
 ## Open the menu
 
-Double-click **Nour Launcher.exe**. It opens full screen on the monitor containing the pointer. While it runs, tap the Windows key to toggle the menu. Click empty space or press **Esc** to dismiss it. Launching the executable again opens the running instance.
+Double-click **Nour Launcher.exe**. It opens full screen on the monitor containing the pointer, with **Nour apps** selected on each open. Select **All applications** to browse the full catalog or type to search it. While it runs, tap the Windows key to toggle the menu. Click empty space or press **Esc** to dismiss it. Launching the executable again opens the running instance.
+
+The menu grows from that monitor's Start button over 350 ms, with a soft fade on the app icons and search bar. Closing takes 250 ms and returns to the same button. Toggling mid-animation reverses the motion in place. On a monitor without an available Start button, the animation starts at the bottom center.
 
 With **Use Nour for Windows Start** enabled in the tray menu, left-click the Windows logo on the taskbar to open Nour Launcher. Right-click opens the usual Windows quick-link menu. The launcher also handles a tap of the Windows key. Windows-key combinations such as **Win+E** pass through to Windows.
 
@@ -18,7 +20,8 @@ Starting with 1.0.3, replacing the executable in place with a higher-version bui
 - **Applications and recents.** Switch between grid and list views. Click an app to run it. Use the mouse wheel, touchpad, or keyboard to browse the lists with their scrollbars hidden. The recent dock tracks the last 16 distinct apps launched here. Drag the divider above the dock or between columns to resize.
 - **New application alerts.** A glowing green dot appears beside a category when new apps are detected. Open that category to acknowledge its new apps. The unread state survives restarts; the first scan also flags Start Menu shortcuts created within the past day. Shortcut changes trigger an automatic catalog refresh, and freshly created executable shortcuts are included even before Windows indexes them.
 - **Search and categories.** Type a name to search all apps, even when a category is selected. **Enter** opens the first result. **Down** moves focus to the results. **Ctrl+F** returns to search. Categories are assigned locally from application names.
-- **Glass controls.** The menu blurs an in-memory snapshot of the desktop captured when it opens. Activation from native Start uses the wallpaper as the backdrop. Transparency and blur begin at 30% and 25%. The Icon size slider scales application icons live from 60% to 160% in the grid, list, favorites and recent dock; it defaults to 100% and is saved with appearance preferences.
+- **Settings** sits at the bottom right. Pick a background color with the color field and hue slider, choose a preset, or enter six hex digits. **Reset color** restores the original dark blue without changing the sliders. Changes preview immediately and save automatically. Press **Esc** or click outside the popup to return to the launcher.
+- **Transparency, blur and icon size** are in Settings. Transparency controls how much of the desktop snapshot shows through the color. At 100% the tint is invisible. The original transparency and blur defaults are 30% and 25%. The icon size slider scales icons in the grid, list, favorites and recent dock from 60% to 160%.
 
 Favorites, recent apps, view, column widths and appearance are saved for the current user in `%LocalAppData%\Nour Launcher\settings.xml`. The optional sign-in setting is a current-user Windows Run entry.
 

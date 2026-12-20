@@ -26,7 +26,7 @@ namespace NourLauncher {
         private readonly Catalog catalog;
         private readonly DispatcherTimer saver, catalogRefresh;
         private readonly List<FileSystemWatcher> shortcutWatchers=new List<FileSystemWatcher>();
-        private bool refreshPending;
+        private bool refreshPending,renderPending;
         private readonly BlurEffect blurEffect=new BlurEffect();
         private readonly TextBox search;
         private readonly WrapPanel applications,favorites;
@@ -34,17 +34,20 @@ namespace NourLauncher {
         private readonly ScrollViewer scroll;
         private static readonly Brush Accent=BrushFor("#A9E6DC"), Muted=BrushFor("#C4D1DB"), Selected=BrushFor("#394F625F");
         private List<Entry> all=new List<Entry>(),filtered=new List<Entry>();
-        private string category="All applications",loadError;
+        private string category=Catalog.NourCategory,loadError;
         private bool loading,dragging,opening,quitting,actionPending;
         private DateTime refreshed=DateTime.MinValue;
         internal event Action Hidden;
-        internal bool CanRestart {get{return !dragging && !actionPending && Window.IsEnabled;}}
+        internal bool CanRestart {get{return !dragging && !actionPending && transition==null && Window.IsEnabled;}}
         internal Menu(string settingsPath) {
             this.settingsPath=settingsPath; Prefs=Preferences.Read(settingsPath);
             if(Prefs.NewApps==null)Prefs.NewApps=new NewAppTracker();
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.xaml")) Window=(Window)XamlReader.Load(stream);
             search=Get<TextBox>("Search");applications=Get<WrapPanel>("Applications");favorites=Get<WrapPanel>("Favorites");
             recents=Get<StackPanel>("RecentApps");categories=Get<StackPanel>("Categories");scroll=Get<ScrollViewer>("AppScroll");
+            surface=Get<Grid>("Surface");surface.RenderTransform=zoom;
+            glassLayer=Get<Grid>("GlassLayer");
+            fadeTargets=new UIElement[]{scroll,Get<ScrollViewer>("FavoriteScroll"),Get<ScrollViewer>("RecentScroll"),Get<Border>("SearchCard")};
             catalog=new Catalog(Window.Dispatcher);
             saver=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(450)};
             saver.Tick+=delegate{saver.Stop();Save();};
@@ -59,6 +62,7 @@ namespace NourLauncher {
             Get<Slider>("Blur").ValueChanged+=delegate{Glass(true);};Glass(false);
             Get<Slider>("IconSize").Value=Math.Max(60,Math.Min(160,Double.IsNaN(Prefs.IconSize)?100:Prefs.IconSize));
             Get<Slider>("IconSize").ValueChanged+=delegate{ResizeIcons(true);};ResizeIcons(false);
+            BindSettings();
             Get<Button>("CloseMenu").Click+=delegate{Hide();};
             Get<Button>("ListView").Click+=delegate{View(true);};
             Get<Button>("GridView").Click+=delegate{View(false);};
@@ -146,12 +150,29 @@ namespace NourLauncher {
                     changed|=Prefs.NewApps.Observe(entries.Select(x=>x.NoticeKey),entries.Where(x=>x.RecentShortcut).Select(x=>x.NoticeKey));
                     if(changed)Save();
                 }
-                RenderCategories();RenderShelves();Filter();
+                // Rebuilding a whole catalog can take several frames on a large display.
+                if(transition!=null && applications.Children.Count!=0)renderPending=true;
+                else RenderCatalog();
                 if(refreshPending){catalogRefresh.Stop();catalogRefresh.Start();}
             });
         }
+        private void RenderCatalog(){
+            renderPending=false;
+            RenderCategories();RenderShelves();Filter();
+        }
+        private void ResetForOpen(){
+            // Selecting the opening category must not acknowledge new-app alerts.
+            bool resetCategory=category!=Catalog.NourCategory;
+            if(resetCategory){category=Catalog.NourCategory;RenderCategories();}
+            if(search.Text.Length!=0)search.Clear(); // TextChanged runs Filter.
+            else if(resetCategory)Filter();
+            else scroll.ScrollToHome();
+        }
         internal void Show(bool capture){
-            if(Window.IsVisible){Desktop.Focus(Window);search.Focus();return;}
+            if(Window.IsVisible){
+                if(!IsOpen){ResetForOpen();Animate(true);}
+                Desktop.Focus(Window);if(!SettingsOpen)search.Focus();return;
+            }
             opening=true;
             try {
                 var area=Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
@@ -169,23 +190,40 @@ namespace NourLauncher {
                 if(capture)try{Get<Image>("Backdrop").Source=Desktop.Backdrop(area);}catch(System.ComponentModel.Win32Exception){}catch(ArgumentException){}
                 if(Get<Image>("Backdrop").Source==null)Get<Image>("Backdrop").Source=Desktop.Wallpaper();
                 Get<TextBlock>("DateText").Text=DateTime.Today.ToString("D",CultureInfo.CurrentCulture);
-                category="All applications";search.Clear();RenderCategories();Filter();
+                ResetForOpen();
+                surface.RenderTransformOrigin=TaskbarStartButton.Origin(area);
+                // A subpixel footprint lets WPF prepare the cached layers before the
+                // first visible frame. A singular transform would cull the whole tree.
+                zoom.ScaleX=zoom.ScaleY=.5/Math.Max(area.Width,area.Height);
                 Window.Left=area.Left/dpi;Window.Top=area.Top/dpi;Window.Width=w;Window.Height=h;
                 var hwnd=new WindowInteropHelper(Window).EnsureHandle();
                 Desktop.SetWindowPos(hwnd,new IntPtr(-1),area.Left,area.Top,area.Width,area.Height,0x10);
                 Window.Show();
                 Desktop.SetWindowPos(hwnd,new IntPtr(-1),area.Left,area.Top,area.Width,area.Height,0x40);
                 Desktop.Focus(Window);search.Focus();Keyboard.Focus(search);
+                Animate(true);
                 if((DateTime.Now-refreshed).TotalSeconds>=10) Refresh();
             } finally {opening=false;}
         }
         internal void Hide() {
-            if(!Window.IsVisible || actionPending) return;
+            if(!IsOpen || actionPending) return;
             ResetPointerGesture();
+            if(SettingsOpen)DismissSettings(false);
+            Animate(false);
+        }
+        private void FinishHide(){
             Window.Hide();Get<Image>("Backdrop").Source=null;if(Hidden!=null) Hidden();
         }
         private bool AnyContextMenuOpen(){return applications.Children.Cast<Button>().Concat(favorites.Children.Cast<Button>()).Concat(recents.Children.Cast<Button>()).Any(b=>b.ContextMenu!=null && b.ContextMenu.IsOpen);}
         private void OnKey(object sender,KeyEventArgs e){
+            if(!IsOpen){e.Handled=true;return;}
+            if(SettingsOpen){
+                if(e.Key==Key.Escape){DismissSettings(true);e.Handled=true;}
+                else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){
+                    DismissSettings(true);search.SelectAll();e.Handled=true;
+                }
+                return;
+            }
             if(e.Key==Key.Escape){if(dragging)ResetPointerGesture();else Hide();e.Handled=true;}
             else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){search.Focus();search.SelectAll();e.Handled=true;}
             else if(e.OriginalSource==search && e.Key==Key.Enter && filtered.Count!=0){Launch(filtered[0]);e.Handled=true;}
@@ -210,7 +248,8 @@ namespace NourLauncher {
         private void RenderCategories(){
             categories.Children.Clear();
             var groups=all.GroupBy(x=>x.Category).OrderBy(x=>x.Key=="Other"?1:0).ThenBy(x=>x.Key).ToList();
-            if(category!="All applications" && !groups.Any(x=>x.Key==category))category="All applications";
+            // The first asynchronous scan starts with an empty catalog.
+            if(groups.Count!=0 && category!="All applications" && !groups.Any(x=>x.Key==category))category="All applications";
             Category("All applications",all.Count,0);foreach(var group in groups)Category(group.Key,group.Count(),group.Count(x=>Prefs.NewApps.IsUnread(x.NoticeKey)));
         }
         private void Category(string name,int count,int newCount){
@@ -329,6 +368,6 @@ namespace NourLauncher {
                 }
             } catch(Exception ex){MessageBox.Show(ex.Message,"Nour Launcher");}finally{actionPending=false;}
         }
-        public void Dispose(){quitting=true;saver.Stop();catalogRefresh.Stop();foreach(var watcher in shortcutWatchers)watcher.Dispose();shortcutWatchers.Clear();Save();catalog.Dispose();Window.Close();}
+        public void Dispose(){quitting=true;StopAnimation();saver.Stop();catalogRefresh.Stop();foreach(var watcher in shortcutWatchers)watcher.Dispose();shortcutWatchers.Clear();Save();catalog.Dispose();Window.Close();}
     }
 }

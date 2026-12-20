@@ -19,6 +19,7 @@ namespace NourLauncher {
         public string NoticeKey { get; set; }
         public bool RecentShortcut { get; set; }
         public BitmapSource Icon { get; set; }
+        public string Executable { get; set; }
     }
 
     // Keep Shell automation objects on one apartment. Only frozen bitmaps and metadata cross threads.
@@ -59,7 +60,7 @@ namespace NourLauncher {
                             Shortcut shortcut;
                             shortcuts.TryGetValue(name,out shortcut);
                             result.Add(new Entry { Id=id, Name=name, Category=Classify(name), Icon=icon??ShellIcon((object)item),
-                                NoticeKey=shortcut==null?"app:"+id:shortcut.Key, RecentShortcut=shortcut!=null && shortcut.Recent });
+                                Executable=ExecutablePath((object)item,shortcut), NoticeKey=shortcut==null?"app:"+id:shortcut.Key, RecentShortcut=shortcut!=null && shortcut.Recent });
                         } catch (COMException) { /* An application can disappear during enumeration. */ }
                     }
                     // Start Menu links may take time to appear in AppsFolder. Surface valid executable
@@ -80,7 +81,7 @@ namespace NourLauncher {
                             string id=shortcut.Key;
                             if(!next.ContainsKey(id))next.Add(id,(object)item);
                             result.Add(new Entry { Id=id, Name=shortcut.Name, Category=Classify(shortcut.Name), Icon=ShellIcon((object)item),
-                                NoticeKey=shortcut.Key, RecentShortcut=shortcut.Recent });
+                                Executable=target, NoticeKey=shortcut.Key, RecentShortcut=shortcut.Recent });
                             names.Add(shortcut.Name);
                         } catch (COMException) { /* A shortcut may disappear mid-scan. */ }
                           catch (IOException) { } catch (UnauthorizedAccessException) { }
@@ -103,6 +104,15 @@ namespace NourLauncher {
                 } catch (Exception ex) { error=ex.Message; }
                 ui.BeginInvoke(new Action(delegate { done(error); }));
             }));
+        }
+        private static string ExecutablePath(dynamic item,Shortcut shortcut){
+            try {
+                if((bool)item.IsLink){string target=(string)item.GetLink.Path;if(File.Exists(target))return target;}
+                string path=(string)item.Path;
+                if(File.Exists(path) && String.Equals(Path.GetExtension(path),".exe",StringComparison.OrdinalIgnoreCase))return path;
+                if(shortcut!=null)return DockItem.ResolveExecutable(shortcut.Path);
+            }catch(Exception){}
+            return null;
         }
         public void Dispose() { worker.BeginInvokeShutdown(DispatcherPriority.Background); }
 

@@ -12,12 +12,14 @@ using Forms=System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("Nour Launcher")]
 [assembly:System.Reflection.AssemblyDescription("Full-screen application launcher for Windows")]
 [assembly:System.Reflection.AssemblyProduct("Nour Launcher")]
-[assembly:System.Reflection.AssemblyVersion("1.0.9.0")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
 
 namespace NourLauncher {
     internal sealed class Host:IDisposable {
         private readonly Menu menu;
         private readonly StartIntegration integration;
+        private readonly DockController dock;
+        private readonly TaskbarController taskbar;
         private readonly Forms.NotifyIcon tray;
         private readonly Icon icon;
         private readonly Forms.ContextMenuStrip options;
@@ -29,6 +31,7 @@ namespace NourLauncher {
         private DateTime lastKeyOpen=DateTime.MinValue;
         internal Host() {
             menu=new Menu(Preferences.FilePath);
+            taskbar=new TaskbarController();
             integration=new StartIntegration(menu.Window.Dispatcher,delegate{
                 lastKeyOpen=DateTime.UtcNow;Toggle();
             },Open,delegate(IntPtr window){
@@ -38,7 +41,7 @@ namespace NourLauncher {
                 }
                 // Native Start dismisses itself when focus moves to our launcher.
                 if(menu.Window.IsEnabled)menu.Show(false);
-            });
+            },ToggleTaskbar,RestoreTaskbar);
             options=new Forms.ContextMenuStrip();
             options.Items.Add("Open Nour Launcher",null,delegate{Open();});
             options.Items.Add("Refresh applications",null,delegate{menu.Refresh();});
@@ -46,16 +49,20 @@ namespace NourLauncher {
             start=new Forms.ToolStripMenuItem("Use Nour for Windows Start"){Checked=menu.Prefs.UseStart,CheckOnClick=true};
             start.Click+=delegate{SetIntegration(start.Checked);};options.Items.Add(start);
             signIn=new Forms.ToolStripMenuItem("Start at sign-in"){CheckOnClick=true};
-            signIn.Click+=delegate{
-                try{Preferences.StartsAtSignIn=signIn.Checked;}catch(Exception ex){MessageBox.Show(ex.Message,"Start at sign-in");}
-            };options.Items.Add(signIn);
+            signIn.Click+=delegate{SetStartup(signIn.Checked);};options.Items.Add(signIn);
             options.Opening+=delegate{signIn.Checked=Preferences.StartsAtSignIn;};
             options.Items.Add(new Forms.ToolStripSeparator());
+            options.Items.Add("Restore Windows taskbar",null,delegate{RestoreTaskbar();});
             options.Items.Add("Exit Nour Launcher",null,delegate{Application.Current.Shutdown();});
             icon=Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
             tray=new Forms.NotifyIcon{Text="Nour Launcher "+currentBuild.Version.ToString(3),Icon=icon,ContextMenuStrip=options,Visible=true};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e){if(e.Button==Forms.MouseButtons.Left) Open();};
-            if(menu.Prefs.UseStart)SetIntegration(true);
+            dock=new DockController(menu,Open);
+            menu.DesktopSettingsChanged+=ApplyDesktopSettings;
+            menu.RestoreTaskbarRequested+=RestoreTaskbar;
+            taskbar.RecoveryFailed+=delegate{RestoreTaskbar();tray.ShowBalloonTip(4000,"Windows taskbar restored","The recovery helper stopped; taskbar hiding was disabled.",Forms.ToolTipIcon.Warning);};
+            menu.StartupChanged+=SetStartup;
+            ApplyDesktopSettings();
             updates=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(3)};
             updates.Tick+=delegate{CheckForUpdate();};updates.Start();
         }
@@ -79,18 +86,42 @@ namespace NourLauncher {
             }catch(IOException){}catch(UnauthorizedAccessException){}catch(BadImageFormatException){}
              catch(System.ComponentModel.Win32Exception){}
         }
+        private void SetStartup(bool value){
+            try{Preferences.StartsAtSignIn=value;}catch(Exception ex){MessageBox.Show(ex.Message,"Start at sign-in");}
+            signIn.Checked=Preferences.StartsAtSignIn;menu.SyncStartupSetting();
+        }
         private void SetIntegration(bool enable){
-            try{if(enable)integration.Enable();else integration.Dispose();}
-            catch(Exception ex){enable=false;tray.ShowBalloonTip(5000,"Windows Start integration unavailable",ex.Message,Forms.ToolTipIcon.Warning);}
-            start.Checked=enable;
-            if(menu.Prefs.UseStart!=enable){menu.Prefs.UseStart=enable;menu.Save();}
+            menu.Prefs.UseStart=enable;menu.Save();ApplyDesktopSettings();
+        }
+        private bool appliedHide;
+        private void ApplyDesktopSettings(){
+            bool hide=menu.Prefs.HideTaskbar;
+            try{
+                integration.Configure(menu.Prefs.UseStart,hide,menu.Prefs.DoubleWinInterval);
+                if(hide!=appliedHide){taskbar.SetHidden(hide);appliedHide=hide;}
+            }catch(Exception ex){
+                taskbar.SetHidden(false);appliedHide=false;menu.Prefs.HideTaskbar=false;menu.SyncTaskbarSetting();
+                try{integration.Configure(menu.Prefs.UseStart,false,menu.Prefs.DoubleWinInterval);}catch{menu.Prefs.UseStart=false;integration.Dispose();}
+                tray.ShowBalloonTip(5000,"Windows integration unavailable",ex.Message,Forms.ToolTipIcon.Warning);
+            }
+            start.Checked=menu.Prefs.UseStart;
+            menu.Save();dock.Apply();
+        }
+        private void ToggleTaskbar(){
+            if(!menu.Prefs.HideTaskbar)return;
+            try{taskbar.Toggle();dock.Apply();}
+            catch(Exception ex){RestoreTaskbar();tray.ShowBalloonTip(5000,"Taskbar visibility unavailable",ex.Message,Forms.ToolTipIcon.Warning);}
+        }
+        private void RestoreTaskbar(){
+            menu.Prefs.HideTaskbar=false;menu.SyncTaskbarSetting();taskbar.SetHidden(false);appliedHide=false;ApplyDesktopSettings();
         }
         private void Toggle(){if(menu.IsOpen) menu.Hide();else Open();}
         internal void Open(){if(menu.Window.IsEnabled)menu.Show(true);}
-        public void Dispose(){updates.Stop();integration.Dispose();tray.Visible=false;tray.Dispose();options.Dispose();if(icon!=null)icon.Dispose();menu.Dispose();}
+        public void Dispose(){updates.Stop();taskbar.Dispose();dock.Dispose();integration.Dispose();tray.Visible=false;tray.Dispose();options.Dispose();if(icon!=null)icon.Dispose();menu.Dispose();}
     }
     internal static class Program {
         [STAThread] internal static void Main(string[] args){
+            if(TaskbarController.TryRunGuardian(args))return;
             bool background=args.Any(a=>String.Equals(a,"--background",StringComparison.OrdinalIgnoreCase));
             bool handoff=args.Any(a=>String.Equals(a,"--handoff",StringComparison.OrdinalIgnoreCase));
             using(var mutex=new Mutex(false,@"Local\NourLauncher.Windows.1"))

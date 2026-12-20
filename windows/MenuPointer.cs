@@ -91,6 +91,7 @@ namespace NourLauncher {
         }
         private bool DropAt(Point point,out Button target,out bool after) {
             target=null;after=false;
+            if(!Prefs.ShowFavorites)return false;
             Point local=Window.TranslatePoint(point,favoritesCard);
             if(!new Rect(favoritesCard.RenderSize).Contains(local))return false;
             var control=ControlAt(point);

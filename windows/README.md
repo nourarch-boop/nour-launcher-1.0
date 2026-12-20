@@ -28,3 +28,55 @@ Favorites, recent apps, view, column widths and appearance are saved for the cur
 ## Build from source
 
 On Windows 11 with its built-in .NET Framework 4.x compiler, run the included **build.ps1** from PowerShell. The script creates **bin\Nour Launcher.exe**. The app embeds its layout and icon and runs as a standard user.
+
+## New in 1.1.0 — optional clean layout and desktop dock
+
+Open **Settings**, then scroll to **Layout & appearance**. Classic is the existing
+three-column layout. Clean Grid hides the categories, favorites/system column,
+and middle overview (title/date, view controls and recent-app shelf), leaving
+the full application grid with centered search and accessible Settings/Close.
+Choose Custom by changing individual visibility, name or spacing options.
+Applications remain available when overview is off. Category folders (optional)
+group installed apps by their existing category; click a folder to open it,
+and use its back button or Esc to return. These are automatic categories, not
+manually created folders. Existing favorites, appearance and recent history are
+retained when their panels are hidden. In clean mode grid view is used.
+
+Under **Desktop dock**, enable the separate glass dock. Right-click an icon in
+the launcher and select **Pin to desktop dock**, drop files, .lnk shortcuts or
+folders from Explorer onto it, or click + to browse for files. Drag dock icons
+to reorder; right-click an icon to unpin or move it. Click an icon to open or
+activate its existing window where a Win32 executable can be identified.
+Running indicators are best-effort for classic apps; packaged or protected
+processes may not expose matching executable paths. The dock is hidden while
+the launcher or a detected fullscreen application is visible. The dock's
+position, monitor, transparency and other preferences are independent of the
+launcher. With auto-hide, move the pointer to the corresponding display edge.
+
+Glass uses best-effort Windows compositor acrylic with a translucent gradient
+fallback on systems or layered windows that do not support acrylic. The blur
+slider controls the acrylic effect on/off (Windows does not expose a reliable
+arbitrary blur radius for this type of window). Screen edge and fullscreen
+behavior can vary with display scaling and Windows Explorer settings.
+
+Under **Windows integration**, Hide Windows taskbar is off by default. With it
+enabled, double-tap either Windows key within the configured interval (350 ms
+by default) to temporarily recall/hide taskbars. If Nour replaces Start, its
+single-tap action waits for the double-tap interval; Win combinations still
+go to Windows. If native Start is enabled, Win presses pass through to Windows
+and the double tap additionally toggles taskbar visibility. The taskbar may
+continue reserving work-area space, depending on Explorer. Use **Restore Windows
+taskbar** in settings/tray or **Ctrl+Alt+Shift+T** for emergency restore.
+A separate recovery process journals the Explorer taskbar windows hidden by
+Nour and restores them if the launcher exits unexpectedly; it does not modify
+the Windows registry for taskbar hiding or kill Explorer. If both processes
+are forcibly terminated, restart Explorer or sign out/in to recover. Don't
+enable this feature until the recovery shortcut and normal exit behavior have
+been verified on your Windows installation.
+
+The new settings default to Classic, dock disabled and native taskbar visible
+when upgrading an older settings file. Run `./test.ps1` in Windows PowerShell
+to compile and run all tests. On a real Windows desktop, manually verify drag
+and drop, acrylic, display scaling and fullscreen, Win-key shortcuts,
+double-tap, taskbar recovery after terminating the launcher **only**, and
+Explorer restart before relying on the new integration.

@@ -88,7 +88,7 @@ namespace NourLauncher {
             if(settingsPanel.IsMouseCaptureWithin)Mouse.Capture(null);
             SyncHex();
             settingsLayer.Visibility=Visibility.Collapsed;
-            if(focusSearch)search.Focus();
+            if(focusSearch)FocusSearch();
         }
 
         private void AddSwatch(string name,string value){

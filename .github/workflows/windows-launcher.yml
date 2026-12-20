@@ -1,0 +1,20 @@
+name: Windows launcher checks
+on:
+  push:
+    branches:
+      - 'Enhancement-*'
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows-launcher.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Windows launcher and run checks
+        shell: powershell
+        run: ./windows/test.ps1

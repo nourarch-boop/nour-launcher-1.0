@@ -23,6 +23,14 @@ namespace NourLauncher {
         public string BackgroundColor=DefaultColor;
         public double Transparency=30, Blur=25, IconSize=100, LeftWidth=262, RightWidth=254, RecentHeight=132;
         public bool ListMode=false, UseStart=true;
+        public bool ShowCategories=true, ShowOverview=true, ShowFavorites=true, ShowNames=true, ShowSearch=true, GroupFolders=false;
+        public double GridSpacingX=0, GridSpacingY=0;
+        public bool DockEnabled=false, DockTopmost=true, DockAutoHide=false, DockMagnify=true, DockRunning=true, DockHideFullscreen=true, DockShowLauncher=true;
+        public string DockPosition="Bottom", DockMonitor="Primary";
+        public double DockIconSize=46, DockSpacing=8, DockPadding=10, DockRadius=22, DockOpacity=70, DockBlur=100, DockAnimation=120;
+        public List<DockItem> DockItems=new List<DockItem>();
+        public bool HideTaskbar=false;
+        public int DoubleWinInterval=350;
         internal static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nour Launcher","settings.xml"); } }
         internal static Preferences Read(string path) {
             try { using(var file=File.OpenRead(path)) return (Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(file); }
@@ -96,6 +104,12 @@ namespace NourLauncher {
     // A foreground notification also handles taskbar and accessibility invocations of native Start.
     internal sealed class StartIntegration : IDisposable {
         private readonly Action toggle;
+        private readonly Action taskbarToggle,taskbarRestore;
+        private readonly DispatcherTimer singleTap;
+        private readonly WinTapDetector tapDetector=new WinTapDetector();
+        private readonly Stopwatch clock=Stopwatch.StartNew();
+        private volatile bool replaceStart=true,doubleWin;
+        private volatile int doubleInterval=350;
         private readonly Action openFromTaskbar;
         private readonly Action<IntPtr> nativeStart;
         private readonly Dispatcher dispatcher;
@@ -130,9 +144,17 @@ namespace NourLauncher {
         [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint rights,bool inherit,uint pid);
         [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process,uint flags,StringBuilder path,ref int length);
         [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
-        internal StartIntegration(Dispatcher dispatcher,Action toggle,Action openFromTaskbar,Action<IntPtr> nativeStart) {
-            this.dispatcher=dispatcher;this.toggle=toggle;this.openFromTaskbar=openFromTaskbar;this.nativeStart=nativeStart;
+        internal StartIntegration(Dispatcher dispatcher,Action toggle,Action openFromTaskbar,Action<IntPtr> nativeStart,Action taskbarToggle,Action taskbarRestore) {
+            this.dispatcher=dispatcher;this.toggle=toggle;this.openFromTaskbar=openFromTaskbar;this.nativeStart=nativeStart;this.taskbarToggle=taskbarToggle;this.taskbarRestore=taskbarRestore;
+            singleTap=new DispatcherTimer(DispatcherPriority.Input,dispatcher);
+            singleTap.Tick+=delegate{singleTap.Stop();if(replaceStart)toggle();};
             keyCallback=OnKey;mouseCallback=OnMouse;eventCallback=OnForeground;
+        }
+        internal void Configure(bool replace,bool useDouble,int interval){
+            replaceStart=replace;doubleWin=useDouble;doubleInterval=Math.Max(200,Math.Min(650,interval));
+            if(!replace || !useDouble)singleTap.Stop();
+            if(inputThread!=null)inputQueue.BeginInvoke(new Action(tapDetector.Reset));
+            if(replace || useDouble)Enable();else Dispose();
         }
         internal void Enable() {
             if(inputThread!=null)return;
@@ -170,7 +192,7 @@ namespace NourLauncher {
         private IntPtr OnMouse(int code,IntPtr message,IntPtr data){
             const int leftDown=0x0201,leftUp=0x0202;
             int msg=message.ToInt32();
-            if(code>=0 && (msg==leftDown || (msg==leftUp && pressedStart!=IntPtr.Zero))){
+            if(replaceStart && code>=0 && (msg==leftDown || (msg==leftUp && pressedStart!=IntPtr.Zero))){
                 // MSLLHOOKSTRUCT starts with a screen-coordinate POINT.
                 var point=new Drawing.Point(Marshal.ReadInt32(data),Marshal.ReadInt32(data,4));
                 IntPtr button=TaskbarStartButton.At(point);
@@ -198,9 +220,9 @@ namespace NourLauncher {
             } finally {CloseHandle(handle);}
         }
         private void OnForeground(IntPtr hook,uint type,IntPtr window,int obj,int child,uint thread,uint time) {
-            if(window==IntPtr.Zero || eventHook==IntPtr.Zero) return;
+            if(!replaceStart || window==IntPtr.Zero || eventHook==IntPtr.Zero) return;
             Post(delegate {
-                if(eventHook!=IntPtr.Zero && window==Desktop.GetForegroundWindow() && IsNativeStart(window)) nativeStart(window);
+                if(replaceStart && eventHook!=IntPtr.Zero && window==Desktop.GetForegroundWindow() && IsNativeStart(window)) nativeStart(window);
             });
         }
         private static Input Key(int code,uint flags) {
@@ -211,7 +233,8 @@ namespace NourLauncher {
                 var data=(KeyData)Marshal.PtrToStructure(ptr,typeof(KeyData));
                 int vk=(int)data.key; bool win=vk==0x5b || vk==0x5c;
                 bool down=msg.ToInt64()==0x100 || msg.ToInt64()==0x104;
-                if(data.extra==OwnInput)return CallNextHookEx(IntPtr.Zero,code,msg,ptr);
+                if(data.extra==OwnInput || (data.flags&0x10)!=0)return CallNextHookEx(IntPtr.Zero,code,msg,ptr);
+                if(doubleWin && down && vk==0x54 && GetAsyncKeyState(16)<0 && GetAsyncKeyState(17)<0 && GetAsyncKeyState(18)<0)Post(taskbarRestore);
                 if(win) {
                     if(down && held==0) {
                         held=vk;
@@ -220,19 +243,29 @@ namespace NourLauncher {
                     else if(!down && held==vk) {
                         held=0;
                         if(!chord) {
-                            // Mask Start's special modifier-alone action, then release the actual Win key.
-                            // Forward the original release if input injection is unavailable.
-                            var inputs=new[]{Key(0xE8,0),Key(0xE8,2),Key(vk,3)};
-                            if(SendInput(3,inputs,Marshal.SizeOf(typeof(Input)))==3) {
-                                Post(toggle);return new IntPtr(1);
+                            bool consumed=false;
+                            if(replaceStart){
+                                // Preserve Win chords; only mask the modifier-alone Start action.
+                                var inputs=new[]{Key(0xE8,0),Key(0xE8,2),Key(vk,3)};
+                                consumed=SendInput(3,inputs,Marshal.SizeOf(typeof(Input)))==3;
                             }
+                            if(doubleWin){
+                                bool second=tapDetector.Tap(clock.ElapsedMilliseconds,doubleInterval);
+                                if(second)Post(delegate{singleTap.Stop();taskbarToggle();});
+                                else if(consumed)Post(delegate{singleTap.Stop();singleTap.Interval=TimeSpan.FromMilliseconds(doubleInterval);singleTap.Start();});
+                            }else if(consumed)Post(toggle);
+                            if(consumed)return new IntPtr(1);
                         }
                     }
-                } else if(!win && down && held!=0) chord=true;
+                } else if(!win && down){
+                    if(held!=0)chord=true;
+                    if(doubleWin){tapDetector.Reset();if(held!=0)Post(delegate{singleTap.Stop();});}
+                }
             }
             return CallNextHookEx(IntPtr.Zero,code,msg,ptr);
         }
         public void Dispose() {
+            singleTap.Stop();
             if(inputThread==null)return;
             Interlocked.Increment(ref generation);
             inputQueue.BeginInvokeShutdown(DispatcherPriority.Send);

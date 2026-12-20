@@ -261,7 +261,7 @@ namespace NourLauncher {
         private void Position(){
             if(hwnd==IntPtr.Zero || ActualWidth<=0 || ActualHeight<=0)return;
             var p=controller.Prefs;
-            var area=(Forms.Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==screen.DeviceName)??screen).WorkingArea;
+            var area=(Forms.Screen.AllScreens.FirstOrDefault(display=>display.DeviceName==screen.DeviceName)??screen).WorkingArea;
             // A hidden native taskbar can still reserve its old work area; use screen edge in that case.
             if(p.HideTaskbar && TaskbarNative.IsHidden())area=screen.Bounds;
             double dpi=Desktop.Scale(screen.Bounds);

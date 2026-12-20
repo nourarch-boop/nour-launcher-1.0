@@ -38,7 +38,7 @@ namespace NourLauncher {
             var combo=new ComboBox{ItemsSource=choices,SelectedItem=value,Margin=new Thickness(0,0,0,4)};
             if(combo.SelectedIndex<0)combo.SelectedIndex=0;
             combo.SelectionChanged+=delegate{if(!syncingLayout && combo.SelectedItem!=null)change((string)combo.SelectedItem);};
-            panel.Children.Add(combo);choices[title]=combo;return combo;
+            panel.Children.Add(combo);this.choices[title]=combo;return combo;
         }
         private Slider Range(Panel panel,string title,double min,double max,double value,Action<double> change){
             var row=new DockPanel{Margin=new Thickness(0,6,0,0)};
@@ -89,7 +89,7 @@ namespace NourLauncher {
             Range(panel,"Glass opacity (%)",25,100,Prefs.DockOpacity,v=>{Prefs.DockOpacity=v;DesktopChanged();});
             Range(panel,"Glass blur strength (%)",0,100,Prefs.DockBlur,v=>{Prefs.DockBlur=v;DesktopChanged();});
             Range(panel,"Hover animation (ms)",0,350,Prefs.DockAnimation,v=>{Prefs.DockAnimation=v;DesktopChanged();});
-            ActionButton(panel,"Reset dock appearance",ResetDock);
+            ActionButton(panel,"Restore default dock settings",ResetDock);
             Section(panel,"Windows integration");
             hideTaskbar=ToggleSetting(panel,"Hide Windows taskbar",Prefs.HideTaskbar,v=>{Prefs.HideTaskbar=v;DesktopChanged();});
             panel.Children.Add(new TextBlock{Text="Double-tap Win to temporarily recall or hide the taskbar. Restore restores Windows taskbar visibility and disables hiding.",TextWrapping=TextWrapping.Wrap,Foreground=Muted,FontSize=12,Margin=new Thickness(0,2,0,8)});

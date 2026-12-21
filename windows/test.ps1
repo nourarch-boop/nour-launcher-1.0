@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 if (!(Test-Path (Join-Path $framework 'csc.exe'))) { $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319' }
 $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Xml.dll','Microsoft.CSharp.dll','System.Xaml.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll')
+$failed = @()
 foreach ($test in Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*Tests.cs') {
     $name = $test.BaseName
     $exe = Join-Path $OutputDirectory "$name.exe"
@@ -15,6 +16,15 @@ foreach ($test in Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*Test
     $arguments += $test.FullName
     & (Join-Path $framework 'csc.exe') @arguments
     if ($LASTEXITCODE -ne 0) { throw "$name did not compile" }
-    & $exe
-    if ($LASTEXITCODE -ne 0) { throw "$name failed" }
+    # cmd joins the error output with the rest in order, which Windows PowerShell cannot do safely.
+    $log = @(& cmd.exe /c "`"$exe`" 2>&1")
+    $code = $LASTEXITCODE
+    $log | ForEach-Object { Write-Host $_ }
+    if ($code -ne 0) {
+        # Go on with the other tests, so that one run shows every failure.
+        $failed += $name
+        $reason = @($log | Where-Object { $_ -notmatch '^PASS ' } | Select-Object -Last 14) -join '%0A'
+        if ($env:GITHUB_ACTIONS -eq 'true') { Write-Host "::error title=$name failed::$reason" }
+    }
 }
+if ($failed) { throw "Failed: $($failed -join ', ')" }

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace NourLauncher {
     // Lines of the launcher that must meet, and apps that must stay away.
@@ -48,10 +49,21 @@ namespace NourLauncher {
                 using(var m=new Menu(path)){
                     var items=Enumerable.Range(1,60).Select(i=>new Entry{Id="item"+i,Name=(i%7==0?"An application with a long name ":"Example ")+i,Category=i==60?"Games":i%2==0?"Other":"System",NoticeKey="item"+i}).ToList();
                     typeof(Menu).GetField("all",flags).SetValue(m,items);typeof(Menu).GetField("loading",flags).SetValue(m,false);Call(m,"RenderCatalog");
-                    Arrange(m,3072,1728);Lines(m,"large screen");
-                    m.Get<Slider>("IconSize").Value=100;Arrange(m,1920,1080);Lines(m,"full HD");
-                    m.Get<Slider>("IconSize").Value=160;Arrange(m,2560,1440);Lines(m,"largest icons");
+                    // Positions are rounded to whole pixels, which come out differently at each display scale.
+                    foreach(double scale in new[]{1,1.25,1.5,2}){
+                        Visual root=m.Get<Grid>("Frame");while(VisualTreeHelper.GetParent(root)!=null)root=(Visual)VisualTreeHelper.GetParent(root);
+                        VisualTreeHelper.SetRootDpi(root,new DpiScale(scale,scale));string at=" at "+scale*100+"%";
+                        m.Get<Slider>("IconSize").Value=140;Arrange(m,3072,1728);Lines(m,"large screen"+at);
+                        m.Get<Slider>("IconSize").Value=100;Arrange(m,1920,1080);Lines(m,"full HD"+at);
+                        m.Get<Slider>("IconSize").Value=160;Arrange(m,2560,1440);Lines(m,"largest icons"+at);
+                    }
 
+                    Call(m,"Pin","item30",true);m.Prefs.Recent.Insert(0,"item31");Call(m,"RenderShelves");Arrange(m,2560,1440);
+                    foreach(string shelf in new[]{"Favorites","RecentApps"}){
+                        var tiles=m.Get<WrapPanel>(shelf).Children.Cast<Button>().ToList();
+                        Check(tiles.Select(x=>((FrameworkElement)((StackPanel)x.Content).Children[1]).Width).Distinct().Count()==1 && tiles.Select(Icon).Select(x=>Math.Round(x.ActualWidth,2)).Distinct().Count()==1,shelf+": a new app gets the measures of the others");
+                    }
+                    Check(m.Get<WrapPanel>("RecentApps").Children.Cast<UIElement>().Select(x=>Math.Round(Place(m,Icon(x)).Top)).Distinct().Count()==1,"recent apps stay on one row");
                     var apps=m.Get<WrapPanel>("Applications");var categories=m.Get<StackPanel>("Categories");
                     Call(m,"HideApp",items[4]);Call(m,"HideApp",items[59]);
                     Check(!Names(apps).Contains("Example 5") && apps.Children.Count==58,"a hidden app leaves the grid");

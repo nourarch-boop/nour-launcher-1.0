@@ -127,9 +127,12 @@ namespace NourLauncher {
         private static Thickness Edges(double icon,double pitch,double bleed){
             double side=bleed+(icon-pitch)/2;return new Thickness(side,0,side-2,0);
         }
+        // Every name is as wide as the next, however short, and reaches equally far on both sides.
+        // Otherwise its length would decide to which pixel the icon above it is rounded.
+        private static double NameWidth(double icon,double reach){return icon+2*Math.Max(0,Math.Floor(reach));}
         private void SizeCaptions(Panel panel,double pitch){
-            double most=Math.Max(20,Math.Min(pitch-8,IconEdge+2*(Bleed-6)));
-            foreach(Button tile in panel.Children)Caption(tile).MaxWidth=most;
+            double most=NameWidth(IconEdge,Math.Min(Bleed-6,(pitch-8-IconEdge)/2));
+            foreach(Button tile in panel.Children)Caption(tile).Width=most;
         }
         private void SizeTiles(){
             FitApplicationRows();
@@ -140,6 +143,8 @@ namespace NourLauncher {
                 else{applications.Margin=Edges(icon,pitch,Bleed);applications.ItemWidth=pitch;SizeCaptions(applications,pitch);}
                 // The recent apps stand under these columns, also while the applications are a list.
                 recents.Margin=Edges(icon,pitch,Bleed);recents.ItemWidth=pitch;SizeCaptions(recents,pitch);
+                // They are one row. A width rounded down must not push the last one to a second.
+                recents.MinWidth=recents.Children.Count*pitch+2;
             }
             if(favoriteScroll.ActualWidth>1){
                 double pitch=Spread(favoriteScroll.ActualWidth-2*Bleed,icon,43+icon);
@@ -153,7 +158,7 @@ namespace NourLauncher {
                     var round=(Border)Icon(button);round.Width=round.Height=face;round.CornerRadius=new CornerRadius(face/2);
                     round.Margin=new Thickness(0,(icon-face)/2,0,8+(icon-face)/2);
                     var sign=(FrameworkElement)round.Child;sign.Width=sign.Height=Math.Round(face*.42);
-                    Caption(button).MaxWidth=Math.Max(20,pitch-2);
+                    Caption(button).Width=NameWidth(face,(pitch-2-face)/2);
                 }
             }
         }

@@ -295,6 +295,7 @@ namespace NourLauncher {
             foreach(string id in Prefs.Favorites){Entry e;if(map.TryGetValue(id,out e)) favorites.Children.Add(Tile(e,"favorite"));}
             foreach(string id in Prefs.Recent){Entry e;if(map.TryGetValue(id,out e)) recents.Children.Add(Tile(e,"recent"));}
             ShowIf(Get<TextBlock>("FavEmpty"),favorites.Children.Count==0);ShowIf(Get<TextBlock>("RecentEmpty"),recents.Children.Count==0);
+            SizeTiles();
             if(ShelvesChanged!=null)ShelvesChanged();
         }
         private void Pin(string id,bool pinned){

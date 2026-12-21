@@ -27,37 +27,6 @@
   <Style x:Key="Quiet" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
   <Style x:Key="Splitter" TargetType="GridSplitter"><Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/><Setter Property="ShowsPreview" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GridSplitter"><Grid Background="Transparent"><Border x:Name="Grip" Background="#3BBDCAD3" CornerRadius="2" Width="3" Height="35" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#A4EEE0"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="Symbol" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
-  <Style x:Key="SettingsSlider" TargetType="Slider">
-   <Setter Property="IsMoveToPointEnabled" Value="True"/>
-   <Setter Property="Height" Value="24"/>
-   <Setter Property="Background" Value="#485968"/>
-   <Setter Property="Foreground" Value="{StaticResource Accent}"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
-    <Grid Background="Transparent" Cursor="Hand">
-     <Border x:Name="Rail" Background="{TemplateBinding Background}" Height="5" CornerRadius="5" Margin="8,0"/>
-     <Track x:Name="PART_Track" VerticalAlignment="Center">
-      <Track.DecreaseRepeatButton>
-       <RepeatButton Focusable="False" Command="Slider.DecreaseLarge" Background="{TemplateBinding Foreground}">
-        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
-         <Border Background="{TemplateBinding Background}" Margin="8,0,-1,0" Height="5" CornerRadius="3"/>
-        </ControlTemplate></RepeatButton.Template>
-       </RepeatButton>
-      </Track.DecreaseRepeatButton>
-      <Track.Thumb>
-       <Thumb Width="16" Height="16" Focusable="False">
-        <Thumb.Template><ControlTemplate TargetType="Thumb">
-         <Grid><Ellipse Fill="#F9FCFF" Stroke="#6630414D"/><Ellipse Margin="4" Fill="#203643"/></Grid>
-        </ControlTemplate></Thumb.Template>
-       </Thumb>
-      </Track.Thumb>
-     </Track>
-    </Grid>
-    <ControlTemplate.Triggers>
-     <Trigger Property="Tag" Value="Hue"><Setter TargetName="Rail" Property="Height" Value="10"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Rail" Property="BorderBrush" Value="White"/><Setter TargetName="Rail" Property="BorderThickness" Value="1"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
  </Window.Resources>
  <Grid Name="Surface" ClipToBounds="True" Background="#121C28">
   <Grid Name="GlassLayer" IsHitTestVisible="False">
@@ -77,7 +46,7 @@
     <Grid.ColumnDefinitions><ColumnDefinition Name="LeftCol" Width="262" MinWidth="130"/><ColumnDefinition Name="LeftGap" Width="14"/><ColumnDefinition Width="*" MinWidth="140"/><ColumnDefinition Name="RightGap" Width="14"/><ColumnDefinition Name="RightCol" Width="254" MinWidth="150"/></Grid.ColumnDefinitions>
     <Grid Name="LeftPanel">
      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="12"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Border Name="FavCard" Style="{StaticResource Panel}"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Favorites" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
+     <Border Name="FavCard" Style="{StaticResource Panel}"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Favourites" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
       <Grid><ScrollViewer Name="FavoriteScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><WrapPanel Name="Favorites"/></ScrollViewer>
        <TextBlock Name="FavEmpty" Text="Drag an app here, or right-click it to pin." Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="0,8,0,0"/></Grid>
      </DockPanel></Border>
@@ -141,101 +110,305 @@
      </Border></ContentControl>
     </Grid>
    </Grid>
-   <Grid Name="SettingsLayer" Grid.RowSpan="2" Panel.ZIndex="20" Background="#6307101C" Margin="-32,-24" Visibility="Collapsed">
-    <Border Name="SettingsPanel" MaxWidth="510" MaxHeight="680" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Launcher settings"
-            Margin="24" Padding="24,20,24,22" CornerRadius="24" Background="#FF1B2939"
-            BorderBrush="#565D7B8D" BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
-     <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity=".46"/></Border.Effect>
-     <DockPanel>
-      <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
-       <TextBlock Text="Settings" Style="{StaticResource Heading}" FontSize="20"/>
-       <Button Name="CloseSettings" ToolTip="Close settings (Esc)" AutomationProperties.Name="Close settings" Width="32" Height="32" HorizontalAlignment="Right" Padding="0">
-        <TextBlock Style="{StaticResource Symbol}" FontSize="14" Text="&#xE8BB;"/>
-       </Button>
-      </Grid>
-      <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="-3,0,-3,16">
-       <Button Name="JumpColor" Content="Appearance" Margin="3,0" Padding="3,8" Background="#2B4153"/>
-       <Button Name="JumpLayout" Content="Layout" Margin="3,0" Padding="3,8" Background="#2B4153"/>
-       <Button Name="JumpDock" Content="Dock" Margin="3,0" Padding="3,8" Background="#2B4153"/>
-       <Button Name="JumpWindows" Content="Windows" Margin="3,0" Padding="3,8" Background="#2B4153"/>
-      </UniformGrid>
-      <ScrollViewer Name="SettingsScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
-       <ScrollViewer.Resources>
-        <Style TargetType="ScrollBar">
-         <Setter Property="Width" Value="10"/>
-         <Setter Property="Template">
-          <Setter.Value>
-           <ControlTemplate TargetType="ScrollBar">
-            <Grid Background="Transparent" Margin="1,0">
-             <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
-              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
-              <Track.Thumb>
-               <Thumb MinHeight="26" Background="#60788C">
-                <Thumb.Template><ControlTemplate TargetType="Thumb">
-                 <Border Background="{TemplateBinding Background}" CornerRadius="4" Margin="1,0"/>
-                 <ControlTemplate.Triggers>
-                  <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#9CE4D9"/></Trigger>
-                 </ControlTemplate.Triggers>
-                </ControlTemplate></Thumb.Template>
-               </Thumb>
-              </Track.Thumb>
-              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
-             </Track>
-            </Grid>
-           </ControlTemplate>
-          </Setter.Value>
-         </Setter>
-        </Style>
-       </ScrollViewer.Resources>
-       <StackPanel Name="SettingsItems" Margin="1,0,10,0">
-        <TextBlock Text="Background color" FontWeight="SemiBold" Margin="0,0,0,10"/>
-        <Grid Name="ColorField" Height="132" Focusable="True" Cursor="Cross" Background="Transparent"
-              AutomationProperties.Name="Saturation and brightness" AutomationProperties.HelpText="Use left and right for saturation, up and down for brightness.">
-         <Rectangle Name="PureHue" RadiusX="8" RadiusY="8"/>
-         <Rectangle RadiusX="8" RadiusY="8"><Rectangle.Fill>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="White"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
-         </Rectangle.Fill></Rectangle>
-         <Rectangle RadiusX="8" RadiusY="8"><Rectangle.Fill>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00000000"/><GradientStop Color="Black" Offset="1"/></LinearGradientBrush>
-         </Rectangle.Fill></Rectangle>
-         <Canvas IsHitTestVisible="False">
-          <Grid Name="ColorMarker" Width="16" Height="16">
-           <Ellipse Stroke="#A0000000" StrokeThickness="4"/>
-           <Ellipse Stroke="White" StrokeThickness="2" Margin="1"/>
-          </Grid>
-         </Canvas>
-        </Grid>
-        <Slider Name="Hue" Tag="Hue" Minimum="0" Maximum="360" LargeChange="15" Margin="-6,8,-6,8" Style="{StaticResource SettingsSlider}" Foreground="Transparent" AutomationProperties.Name="Hue">
-         <Slider.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-          <GradientStop Color="#FF0000"/><GradientStop Color="#FFFF00" Offset=".16667"/><GradientStop Color="#00FF00" Offset=".33333"/>
-          <GradientStop Color="#00FFFF" Offset=".5"/><GradientStop Color="#0000FF" Offset=".66667"/><GradientStop Color="#FF00FF" Offset=".83333"/><GradientStop Color="#FF0000" Offset="1"/>
-         </LinearGradientBrush></Slider.Background>
-        </Slider>
-        <UniformGrid Name="ColorPresets" Rows="1" Margin="-4,0,-4,10"/>
-        <Grid>
-         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-         <Border Name="HexBorder" Background="#121E2A" Padding="8,5" CornerRadius="8" BorderThickness="1">
-          <Border.Style><Style TargetType="Border">
-           <Setter Property="BorderBrush" Value="#465A6B"/>
-           <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger></Style.Triggers>
-          </Style></Border.Style>
-          <DockPanel>
-           <Border Name="ColorPreview" DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="5" BorderBrush="#70FFFFFF" BorderThickness="1" Margin="0,0,10,0"/>
-           <TextBox Name="ColorHex" AutomationProperties.Name="Background color hex code" ToolTip="Enter a hex color such as #0E1722"
-                    VerticalContentAlignment="Center" FontFamily="Consolas" FontSize="15" MaxLength="7" CharacterCasing="Upper"
-                    Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White"/>
-          </DockPanel>
+   <Grid Name="SettingsLayer" Grid.RowSpan="2" Panel.ZIndex="20" Background="#73000000" Margin="-32,-24" Visibility="Collapsed">
+    <Border Name="SettingsPanel" MaxWidth="740" MaxHeight="620" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Launcher settings"
+            Margin="24" Padding="36,30,36,26" CornerRadius="20" BorderThickness="1" TextElement.FontSize="13"
+            KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
+     <Border.Resources>
+      <!-- Nour's Dark look. -->
+      <SolidColorBrush x:Key="NourSurface" Color="#323232"/>
+      <SolidColorBrush x:Key="NourSurfaceAlt" Color="#383838"/>
+      <SolidColorBrush x:Key="NourWell" Color="#2A2A2A"/>
+      <SolidColorBrush x:Key="NourQuiet" Color="#3D3D3D"/>
+      <SolidColorBrush x:Key="NourQuietHover" Color="#474747"/>
+      <SolidColorBrush x:Key="NourBorder" Color="#474747"/>
+      <SolidColorBrush x:Key="NourBorderStrong" Color="#5E5E5E"/>
+      <SolidColorBrush x:Key="NourText" Color="#E1E1E1"/>
+      <SolidColorBrush x:Key="NourMuted" Color="#A0A0A0"/>
+      <SolidColorBrush x:Key="NourIcon" Color="#D6D6D6"/>
+      <SolidColorBrush x:Key="NourAccent" Color="#378EF0"/>
+      <SolidColorBrush x:Key="NourAccentHover" Color="#4B9CF5"/>
+      <SolidColorBrush x:Key="NourAccentPressed" Color="#2680EB"/>
+      <!-- Shown for the keyboard only. -->
+      <Style x:Key="NourFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+       <Rectangle Margin="-3" RadiusX="12" RadiusY="12" Stroke="#C8E1E1E1" StrokeThickness="1.5"/>
+      </ControlTemplate></Setter.Value></Setter></Style>
+      <Style x:Key="NourRoundFocus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+       <Rectangle Margin="-3" RadiusX="22" RadiusY="22" Stroke="#C8E1E1E1" StrokeThickness="1.5"/>
+      </ControlTemplate></Setter.Value></Setter></Style>
+      <Style TargetType="ToolTip">
+       <Setter Property="Background" Value="{StaticResource NourSurfaceAlt}"/><Setter Property="Foreground" Value="{StaticResource NourText}"/>
+       <Setter Property="BorderBrush" Value="{StaticResource NourBorder}"/><Setter Property="Padding" Value="10,6"/>
+      </Style>
+      <Style TargetType="Button">
+       <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="Background" Value="{StaticResource NourQuiet}"/>
+       <Setter Property="Height" Value="32"/><Setter Property="Padding" Value="13,0"/><Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="9" Padding="{TemplateBinding Padding}">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuietHover}"/></Trigger>
+         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#525252"/></Trigger>
+         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="NourBare" TargetType="Button">
+       <Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="NourRound" TargetType="Button">
+       <Setter Property="Width" Value="34"/><Setter Property="Height" Value="34"/><Setter Property="FocusVisualStyle" Value="{StaticResource NourRoundFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Face" Background="{StaticResource NourQuiet}" CornerRadius="17"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuietHover}"/></Trigger>
+         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#525252"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="NourPill" TargetType="Button">
+       <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="Height" Value="38"/><Setter Property="Padding" Value="22,0"/>
+       <Setter Property="FocusVisualStyle" Value="{StaticResource NourRoundFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Face" Background="{StaticResource NourSurface}" BorderBrush="{StaticResource NourBorder}" BorderThickness="1" CornerRadius="19" Padding="{TemplateBinding Padding}">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuiet}"/></Trigger>
+         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuietHover}"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style x:Key="NourMain" TargetType="Button">
+       <Setter Property="Foreground" Value="White"/><Setter Property="Height" Value="38"/><Setter Property="Padding" Value="28,0"/>
+       <Setter Property="FocusVisualStyle" Value="{StaticResource NourRoundFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Face" Background="{StaticResource NourAccent}" CornerRadius="19" Padding="{TemplateBinding Padding}">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourAccentHover}"/></Trigger>
+         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourAccentPressed}"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style TargetType="CheckBox">
+       <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Grid Background="Transparent">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <Border x:Name="Box" Width="17" Height="17" CornerRadius="5" BorderThickness="1.3" BorderBrush="{StaticResource NourBorderStrong}" Background="{StaticResource NourSurface}" VerticalAlignment="Top" Margin="0,1,0,0">
+          <Path x:Name="Tick" Data="M 3.6,7.6 L 6.4,10.4 L 11.2,4.6" Stroke="White" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
          </Border>
-         <Button Grid.Column="1" Name="ResetColor" Content="Reset color" Foreground="{StaticResource Accent}" ToolTip="Restore the original background color" Margin="10,0,0,0" Padding="11,0" Background="#263E50"/>
+         <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"/>
         </Grid>
-        <Border Height="1" Background="#334B6172" Margin="0,17,0,14"/>
-        <Grid><TextBlock Text="Transparency"/><TextBlock Name="TransparencyValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-        <Slider Name="Transparency" Style="{StaticResource SettingsSlider}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Transparency" Margin="-6,2,-6,9"/>
-        <Grid><TextBlock Text="Blur"/><TextBlock Name="BlurValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-        <Slider Name="Blur" Style="{StaticResource SettingsSlider}" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur" Margin="-6,2,-6,9"/>
-        <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource Accent}"/></Grid>
-        <Slider Name="IconSize" Style="{StaticResource SettingsSlider}" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size" Margin="-6,2,-6,0"/>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource NourMuted}"/></Trigger>
+         <Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="Box" Property="Background" Value="{StaticResource NourAccent}"/><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource NourAccent}"/>
+         </Trigger>
+         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <!-- A tray of segments. The chosen one is filled. -->
+      <Style x:Key="NourSegmented" TargetType="ListBox">
+       <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="HorizontalAlignment" Value="Left"/>
+       <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/><Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
+        <Border x:Name="Tray" Background="{StaticResource NourQuiet}" CornerRadius="12" Padding="3"><ItemsPresenter/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+       <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></Setter.Value></Setter>
+       <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ListBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+         <Border x:Name="Face" Background="Transparent" Height="28" CornerRadius="9" Padding="14,0" Margin="0,0,2,0"><ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuietHover}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourAccent}"/><Setter Property="Foreground" Value="White"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+       </Style></Setter.Value></Setter>
+      </Style>
+      <!-- For lists whose length is not known. -->
+      <Style TargetType="ComboBox">
+       <Setter Property="Foreground" Value="{StaticResource NourText}"/><Setter Property="Height" Value="34"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+       <Setter Property="ItemContainerStyle"><Setter.Value><Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource NourText}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+         <Border x:Name="Face" Background="Transparent" CornerRadius="7" Padding="10,6,12,6"><DockPanel>
+          <Path x:Name="Tick" DockPanel.Dock="Left" Data="M 0,3.6 L 3,6.6 L 8.4,0.4" Stroke="{StaticResource NourText}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="10" Height="8" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Hidden"/>
+          <ContentPresenter VerticalAlignment="Center"/></DockPanel></Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourQuiet}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+       </Style></Setter.Value></Setter>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+        <Grid>
+         <ToggleButton Focusable="False" ClickMode="Press" IsChecked="{Binding IsDropDownOpen,Mode=TwoWay,RelativeSource={RelativeSource TemplatedParent}}">
+          <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+           <Border x:Name="Face" Background="{StaticResource NourSurface}" BorderBrush="{StaticResource NourBorder}" BorderThickness="1" CornerRadius="10">
+            <Path Data="M 0,0 L 4,4 L 8,0" Stroke="{StaticResource NourIcon}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,13,0"/>
+           </Border>
+           <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="{StaticResource NourSurfaceAlt}"/></Trigger>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="{StaticResource NourAccent}"/></Trigger>
+           </ControlTemplate.Triggers>
+          </ControlTemplate></ToggleButton.Template>
+         </ToggleButton>
+         <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" Margin="13,0,30,0" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+         <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" VerticalOffset="4" PopupAnimation="Fade" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}">
+          <Border Background="{StaticResource NourSurface}" BorderBrush="{StaticResource NourBorder}" BorderThickness="1" CornerRadius="12" Padding="6" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                  MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}"><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter/></ScrollViewer></Border>
+         </Popup>
+        </Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger></ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style TargetType="Slider">
+       <Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Height" Value="24"/><Setter Property="Margin" Value="0,1,0,8"/>
+       <Setter Property="Background" Value="{StaticResource NourQuietHover}"/><Setter Property="Foreground" Value="{StaticResource NourAccent}"/>
+       <Setter Property="FocusVisualStyle" Value="{StaticResource NourFocus}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+        <Grid Background="Transparent" Cursor="Hand">
+         <Border x:Name="Rail" Background="{TemplateBinding Background}" Height="4" CornerRadius="2"/>
+         <Track x:Name="PART_Track" VerticalAlignment="Center">
+          <Track.DecreaseRepeatButton><RepeatButton Focusable="False" Command="Slider.DecreaseLarge" Background="{TemplateBinding Foreground}">
+           <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="{TemplateBinding Background}" Margin="0,0,-4,0" Height="4" CornerRadius="2"/></ControlTemplate></RepeatButton.Template>
+          </RepeatButton></Track.DecreaseRepeatButton>
+          <Track.Thumb><Thumb Width="16" Height="16" Focusable="False">
+           <Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse x:Name="Knob" Fill="{StaticResource NourText}" Stroke="{StaticResource NourSurface}" StrokeThickness="2"/>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Knob" Property="Fill" Value="White"/></Trigger></ControlTemplate.Triggers>
+           </ControlTemplate></Thumb.Template>
+          </Thumb></Track.Thumb>
+         </Track>
+        </Grid>
+        <ControlTemplate.Triggers>
+         <Trigger Property="Tag" Value="Hue"><Setter TargetName="Rail" Property="Height" Value="10"/><Setter TargetName="Rail" Property="CornerRadius" Value="5"/></Trigger>
+         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+      <Style TargetType="ScrollBar">
+       <Setter Property="Width" Value="10"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+        <Grid Background="Transparent">
+         <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+          <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+          <Track.Thumb><Thumb MinHeight="28">
+           <Thumb.Template><ControlTemplate TargetType="Thumb"><Border x:Name="Bar" Background="{StaticResource NourQuietHover}" CornerRadius="3" Width="6" HorizontalAlignment="Right"/>
+            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="{StaticResource NourBorderStrong}"/></Trigger></ControlTemplate.Triggers>
+           </ControlTemplate></Thumb.Template>
+          </Thumb></Track.Thumb>
+          <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+         </Track>
+        </Grid>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+     </Border.Resources>
+     <Border.Style><Style TargetType="Border"><Setter Property="Background" Value="#323232"/><Setter Property="BorderBrush" Value="#474747"/></Style></Border.Style>
+     <Border.Effect><DropShadowEffect BlurRadius="40" ShadowDepth="4" Direction="270" Opacity=".4"/></Border.Effect>
+     <DockPanel TextElement.Foreground="#E1E1E1">
+      <Grid DockPanel.Dock="Top" Margin="0,0,0,22">
+       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Name="SettingsEyebrow" FontSize="11" Foreground="{StaticResource NourMuted}"/>
+        <TextBlock Name="SettingsTitle" FontFamily="Georgia, Gelasio" FontSize="28" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
        </StackPanel>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+        <ListBox Name="SettingsPages" Style="{StaticResource NourSegmented}" AutomationProperties.Name="Settings pages" SelectedIndex="0">
+         <ListBoxItem Content="Appearance"/><ListBoxItem Content="Layout"/><ListBoxItem Content="Dock"/><ListBoxItem Content="Windows"/>
+        </ListBox>
+        <Button Name="CloseSettings" Style="{StaticResource NourRound}" Margin="10,0,0,0" ToolTip="Close (Esc)" AutomationProperties.Name="Close settings">
+         <Path Data="M 0,0 L 10,10 M 10,0 L 0,10" Stroke="{StaticResource NourIcon}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        </Button>
+       </StackPanel>
+       <TextBlock Name="SettingsSentence" Grid.Row="1" Grid.ColumnSpan="2" Foreground="{StaticResource NourMuted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+      </Grid>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0" LastChildFill="False">
+       <TextBlock Name="SettingsHint" DockPanel.Dock="Left" Foreground="{StaticResource NourMuted}" Text="Changes apply at once."/>
+       <Button Name="SettingsRestore" DockPanel.Dock="Left" Style="{StaticResource NourPill}" Visibility="Collapsed"/>
+       <Button Name="SettingsDone" DockPanel.Dock="Right" Style="{StaticResource NourMain}" Content="Done"/>
+      </DockPanel>
+      <ScrollViewer Name="SettingsScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" Margin="0,0,-18,0">
+       <!-- The bar lies in the margin, so that nothing moves when it appears. -->
+       <ScrollViewer.Template><ControlTemplate TargetType="ScrollViewer"><Grid>
+        <ScrollContentPresenter Margin="0,0,18,0"/>
+        <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                   Value="{Binding VerticalOffset,Mode=OneWay,RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+       </Grid></ControlTemplate></ScrollViewer.Template>
+       <Grid Margin="0,0,0,2">
+        <Grid Name="AppearancePage">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+         <StackPanel>
+          <TextBlock Name="ColorCaption" FontSize="11" Foreground="{StaticResource NourMuted}" Margin="0,0,0,10"/>
+          <Border Background="{StaticResource NourWell}" BorderBrush="{StaticResource NourBorder}" BorderThickness="1" CornerRadius="14" Padding="15,15,15,13">
+           <StackPanel>
+            <Grid Name="ColorField" Height="150" Focusable="True" Cursor="Cross" Background="Transparent" FocusVisualStyle="{StaticResource NourFocus}"
+                  AutomationProperties.Name="Saturation and brightness" AutomationProperties.HelpText="Use left and right for saturation, up and down for brightness.">
+             <Rectangle Name="PureHue" RadiusX="9" RadiusY="9"/>
+             <Rectangle RadiusX="9" RadiusY="9"><Rectangle.Fill>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="White"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
+             </Rectangle.Fill></Rectangle>
+             <Rectangle RadiusX="9" RadiusY="9"><Rectangle.Fill>
+              <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00000000"/><GradientStop Color="Black" Offset="1"/></LinearGradientBrush>
+             </Rectangle.Fill></Rectangle>
+             <Canvas IsHitTestVisible="False">
+              <Grid Name="ColorMarker" Width="16" Height="16">
+               <Ellipse Stroke="#A0000000" StrokeThickness="4"/>
+               <Ellipse Stroke="White" StrokeThickness="2" Margin="1"/>
+              </Grid>
+             </Canvas>
+            </Grid>
+            <Slider Name="Hue" Tag="Hue" Minimum="0" Maximum="360" LargeChange="15" Margin="0,10,0,8" Foreground="Transparent" AutomationProperties.Name="Hue">
+             <Slider.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+              <GradientStop Color="#FF0000"/><GradientStop Color="#FFFF00" Offset=".16667"/><GradientStop Color="#00FF00" Offset=".33333"/>
+              <GradientStop Color="#00FFFF" Offset=".5"/><GradientStop Color="#0000FF" Offset=".66667"/><GradientStop Color="#FF00FF" Offset=".83333"/><GradientStop Color="#FF0000" Offset="1"/>
+             </LinearGradientBrush></Slider.Background>
+            </Slider>
+            <UniformGrid Name="ColorPresets" Rows="1" Margin="-3,0,-3,0"/>
+           </StackPanel>
+          </Border>
+          <DockPanel Margin="0,12,0,0">
+           <Button Name="ResetColor" DockPanel.Dock="Right" Height="34" Content="Reset colour" ToolTip="Go back to the launcher's own colour" Margin="8,0,0,0"/>
+           <Border Name="HexBorder" Height="34" Padding="6,0,10,0" CornerRadius="10" BorderThickness="1" Background="{StaticResource NourSurface}">
+            <Border.Style><Style TargetType="Border">
+             <Setter Property="BorderBrush" Value="{StaticResource NourBorder}"/>
+             <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{StaticResource NourAccent}"/></Trigger></Style.Triggers>
+            </Style></Border.Style>
+            <DockPanel>
+             <Border Name="ColorPreview" DockPanel.Dock="Left" Width="21" Height="21" CornerRadius="6" BorderBrush="{StaticResource NourBorderStrong}" BorderThickness="1" Margin="0,0,9,0"/>
+             <TextBox Name="ColorHex" AutomationProperties.Name="Background colour as a hex code" ToolTip="Type a hex colour such as #0E1722"
+                      VerticalContentAlignment="Center" MaxLength="7" CharacterCasing="Upper"
+                      Background="Transparent" BorderThickness="0" Foreground="{StaticResource NourText}" CaretBrush="{StaticResource NourText}" SelectionBrush="{StaticResource NourAccent}"/>
+            </DockPanel>
+           </Border>
+          </DockPanel>
+         </StackPanel>
+         <StackPanel Grid.Column="2">
+          <TextBlock Name="GlassCaption" FontSize="11" Foreground="{StaticResource NourMuted}" Margin="0,0,0,12"/>
+          <Grid><TextBlock Text="Transparency"/><TextBlock Name="TransparencyValue" HorizontalAlignment="Right" Foreground="{StaticResource NourMuted}"/></Grid>
+          <Slider Name="Transparency" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Transparency"/>
+          <Grid><TextBlock Text="Blur"/><TextBlock Name="BlurValue" HorizontalAlignment="Right" Foreground="{StaticResource NourMuted}"/></Grid>
+          <Slider Name="Blur" Minimum="0" Maximum="100" SmallChange="1" LargeChange="10" AutomationProperties.Name="Blur"/>
+          <TextBlock Name="IconCaption" FontSize="11" Foreground="{StaticResource NourMuted}" Margin="0,16,0,12"/>
+          <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource NourMuted}"/></Grid>
+          <Slider Name="IconSize" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size"/>
+         </StackPanel>
+        </Grid>
+        <Grid Name="LayoutPage" Visibility="Collapsed"/>
+        <Grid Name="DockPage" Visibility="Collapsed"/>
+        <Grid Name="WindowsPage" Visibility="Collapsed"/>
+       </Grid>
       </ScrollViewer>
      </DockPanel>
     </Border>

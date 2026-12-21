@@ -20,7 +20,7 @@ Starting with 1.0.3, replacing the executable in place with a higher-version bui
 - **Applications and recents.** Switch between grid and list views. Click an app to run it. Use the mouse wheel, touchpad, or keyboard to browse the lists with their scrollbars hidden. The recent dock tracks the last 16 distinct apps launched here. Drag the divider above the dock or between columns to resize.
 - **New application alerts.** A glowing green dot appears beside a category when new apps are detected. Open that category to acknowledge its new apps. The unread state survives restarts; the first scan also flags Start Menu shortcuts created within the past day. Shortcut changes trigger an automatic catalog refresh, and freshly created executable shortcuts are included even before Windows indexes them.
 - **Search and categories.** Type a name to search all apps, even when a category is selected. **Enter** opens the first result. **Down** moves focus to the results. **Ctrl+F** returns to search. Categories are assigned locally from application names.
-- **Settings** sits at the bottom right. Pick a background color with the color field and hue slider, choose a preset, or enter six hex digits. **Reset color** restores the original dark blue without changing the sliders. Changes preview immediately and save automatically. Press **Esc** or click outside the popup to return to the launcher.
+- **Settings** sits at the bottom right. Pick a background colour with the colour field and hue slider, choose a preset, or enter six hex digits. **Reset colour** restores the original dark blue without changing the sliders. Changes preview immediately and save automatically. Choose **Done**, press **Esc** or click outside the window to return to the launcher.
 - **Transparency, blur and icon size** are in Settings. Transparency controls how much of the desktop snapshot shows through the color. At 100% the tint is invisible. The original transparency and blur defaults are 30% and 25%. The icon size slider scales icons in the grid, list, favorites and recent dock from 60% to 160%.
 
 Favorites, recent apps, view, column widths and appearance are saved for the current user in `%LocalAppData%\Nour Launcher\settings.xml`. The optional sign-in setting is a current-user Windows Run entry.
@@ -31,7 +31,7 @@ On Windows 11 with its built-in .NET Framework 4.x compiler, run the included **
 
 ## New in 1.1.0 — optional clean layout and desktop dock
 
-Open **Settings**, then scroll to **Layout & appearance**. Classic is the existing
+Open **Settings** and choose **Layout**. Classic is the existing
 three-column layout. Clean Grid hides the categories, favorites/system column,
 and middle overview (title/date, view controls and recent-app shelf), leaving
 the full application grid with centered search and accessible Settings/Close.
@@ -42,9 +42,9 @@ and use its back button or Esc to return. These are automatic categories, not
 manually created folders. Existing favorites, appearance and recent history are
 retained when their panels are hidden. In clean mode grid view is used. Reset dock appearance or restore default appearance and integration from Settings; these resets retain your pinned items, favorites and startup selection.
 
-Under **Desktop dock**, enable the separate glass dock. Right-click an icon in
+On the **Dock** page, enable the separate glass dock. Right-click an icon in
 the launcher and select **Pin to desktop dock**, drop files, .lnk shortcuts or
-folders from Explorer onto it, or click + to browse for files. Drag dock icons
+folders from Explorer onto it, or right-click the dock and choose **Add shortcut…** Drag dock icons
 to reorder; right-click an icon to unpin or move it. Click an icon to open it or
 switch to its window. The dock is hidden while
 the launcher or a detected fullscreen application is visible. The dock's
@@ -54,14 +54,14 @@ launcher. With auto-hide, move the pointer to the corresponding display edge.
 The dock surface is a translucent gradient. Screen edge and fullscreen
 behavior can vary with display scaling and Windows Explorer settings.
 
-Under **Windows integration**, Hide Windows taskbar is off by default. With it
+On the **Windows** page, Hide the Windows taskbar is off by default. With it
 enabled, double-tap either Windows key within the configured interval (350 ms
 by default) to temporarily recall/hide taskbars. If Nour replaces Start, its
 single-tap action waits for the double-tap interval; Win combinations still
 go to Windows. If native Start is enabled, Win presses pass through to Windows
 and the double tap additionally toggles taskbar visibility. The taskbar may
-continue reserving work-area space, depending on Explorer. Use **Restore Windows
-taskbar** in settings/tray or **Ctrl+Alt+Shift+T** for emergency restore.
+continue reserving work-area space, depending on Explorer. Use **Show the
+taskbar again** in settings, **Restore Windows taskbar** in the tray or **Ctrl+Alt+Shift+T** for emergency restore.
 A separate recovery process journals the Explorer taskbar windows hidden by
 Nour and restores them if the launcher exits unexpectedly; it does not modify
 the Windows registry for taskbar hiding or kill Explorer. If both processes
@@ -88,8 +88,8 @@ restoring it from the dock pours it back out to exactly where it was. This works
 for a minimize from the dock, the window's title bar, the keyboard, or the app
 itself, with the dock on any edge. The graphics card draws one frame for every
 refresh of the display, so the effect runs at the monitor's full rate. Turn it on
-or off with **Magic window effect** in the dock settings, where **Window
-animation** sets its duration, initially 440 ms.
+or off with **Pour windows into their dock icon** in the dock settings, where
+**Window motion** sets its duration, initially 440 ms.
 
 Windows announces a minimize that starts outside the dock shortly before its own
 animation toward the taskbar begins to move. The dock then covers the window with
@@ -123,3 +123,29 @@ Layout, Dock and Windows.
 a graphics card and are started by hand after compiling: `WindowDockTests.exe
 motion` measures the effect frame by frame, and `tests/RealApps.cs` minimizes and
 restores its own windows of Explorer, Edge, Calculator and a console.
+
+## New in 1.1.0.8 — app stack, time bar and new settings window
+
+**App stack.** The last icon of the dock is a stack of your recent apps, filled up
+with favourites. Click it to fan them out along a gentle curve; click an app to open
+it, or anywhere else, the stack again or Esc to close the fan. Apps that are already
+in the dock, pinned or open, are left out. Opening an app outside the launcher counts
+as recent too, as soon as the dock shows its window. Right-click the stack to switch
+between recent apps and favourites or to add a shortcut to the dock; it takes the
+place of the + button, which returns when the stack is turned off or empty.
+
+**Time and connections.** A second bar on the same glass shows the time, the date,
+Wi-Fi and Bluetooth in the bottom right corner, or the top right corner for a dock at
+the top. Click the time for a calendar; Wi-Fi and Bluetooth open Windows' own pages.
+Right-click the bar for the matching Windows settings or to hide it. The bar appears
+and hides together with the dock, and a long dock keeps clear of it. The state of the
+connections is read from Windows about every two seconds while the bar is on screen.
+Nothing is scanned or changed for it.
+
+**Settings.** The settings window follows Nour's design language and has four pages:
+Appearance, Layout, Dock and Windows. Both parts above can be turned off on the Dock
+page, where the stack's contents and number of apps are set as well.
+
+The interface font of the settings is Inter, under the SIL Open Font License
+(`fonts/Inter-OFL.txt`). It is packed into the program, so nothing is installed. The
+line icons are from Lucide, under the ISC License.

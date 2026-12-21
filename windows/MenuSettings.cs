@@ -74,7 +74,7 @@ namespace NourLauncher {
                 if(syncingColor)return;
                 Color color;
                 if(ParseColor(hex.Text,out color))SetColor(color,true,false);
-                else Get<Border>("HexBorder").BorderBrush=BrushFor("#E89F91");
+                else Get<Border>("HexBorder").BorderBrush=BrushFor("#E5604F");
             };
             hex.KeyDown+=delegate(object sender,KeyEventArgs e){
                 if(e.Key==Key.Enter){SyncHex();hex.SelectAll();e.Handled=true;}
@@ -92,8 +92,10 @@ namespace NourLauncher {
         }
 
         private void AddSwatch(string name,string value){
-            var dot=new Ellipse{Width=26,Height=26,Fill=BrushFor(value),Stroke=BrushFor("#66FFFFFF"),StrokeThickness=1};
-            var button=new Button{Content=dot,Padding=new Thickness(0),Height=34,ToolTip=name+"  "+value};
+            var dot=new Ellipse{Width=24,Height=24,Fill=BrushFor(value),Stroke=BrushFor("#5E5E5E"),StrokeThickness=1};
+            // A ring marks the colour in use.
+            var ring=new Border{Width=32,Height=32,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(2),BorderBrush=Brushes.Transparent,Child=dot};
+            var button=new Button{Content=ring,Tag=value,Style=(Style)settingsPanel.FindResource("NourBare"),Height=34,Cursor=Cursors.Hand,ToolTip=name+"  "+value};
             Label(button,name+" "+value);
             button.Click+=delegate{SelectColor(value,true);};
             Get<Panel>("ColorPresets").Children.Add(button);
@@ -167,6 +169,7 @@ namespace NourLauncher {
             Get<Rectangle>("PureHue").Fill=new SolidColorBrush(PureHue());
             PositionMarker();
             Prefs.BackgroundColor=String.Format("#{0:X2}{1:X2}{2:X2}",color.R,color.G,color.B);
+            foreach(Button swatch in Get<Panel>("ColorPresets").Children)((Border)swatch.Content).BorderBrush=String.Equals((string)swatch.Tag,Prefs.BackgroundColor,StringComparison.OrdinalIgnoreCase)?Look("Accent"):Brushes.Transparent;
             if(updateText)SyncHex();
             else Get<Border>("HexBorder").ClearValue(Border.BorderBrushProperty);
             if(save)Changed();

@@ -12,6 +12,7 @@ foreach ($test in Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*Test
     if ($name -in @('PreviewTests','WindowDockTests','LauncherOriginTests','LowerGridTests')) { $arguments += "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')" }
     foreach ($ref in $refs) { $arguments += "/reference:$(Join-Path $framework $ref)" }
     foreach ($asset in 'Launcher.xaml','Launcher.png') { $arguments += "/resource:$(Join-Path $PSScriptRoot $asset),$asset" }
+    $arguments += "/resource:$(Join-Path $OutputDirectory 'fonts.resources'),$name.g.resources"
     $arguments += (Get-ChildItem -Path $PSScriptRoot -Filter '*.cs').FullName
     $arguments += $test.FullName
     & (Join-Path $framework 'csc.exe') @arguments

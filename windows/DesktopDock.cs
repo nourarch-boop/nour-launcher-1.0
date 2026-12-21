@@ -65,7 +65,7 @@ namespace NourLauncher {
             if(prefs.DockItems==null)prefs.DockItems=new List<DockItem>();
             timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(500)};
             timer.Tick+=delegate{Tick();};
-            menu.DockPinRequested+=PinEntry;menu.CatalogChanged+=Refresh;
+            menu.DockPinRequested+=PinEntry;menu.CatalogChanged+=Refresh;menu.ShelvesChanged+=StackChanged;
             menu.ResolveLauncherAnchor=FindLauncher;
             menu.Window.IsVisibleChanged+=MenuVisibilityChanged;
             Apply();
@@ -84,7 +84,46 @@ namespace NourLauncher {
             return null;
         }
         private List<DockTask> tasks=new List<DockTask>();
-        private bool scanning;
+        private bool scanning,scanned;
+        // Recent apps that the dock does not show already, neither pinned nor open.
+        internal List<Entry> StackApps(){
+            if(!prefs.DockStack)return new List<Entry>();
+            var shown=new HashSet<Entry>(tasks.SelectMany(AppsOf).Concat(prefs.DockItems.SelectMany(PinnedApps)));
+            return menu.StackApps(entry=>shown.Contains(entry) || prefs.DockItems.Any(pin=>DockTask.Equal(pin.AppId,entry.Id)));
+        }
+        private List<Entry> AppsOf(DockTask task){
+            var known=menu.DockEntry(task);
+            return known!=null?new List<Entry>{known}:menu.AppsOf(task.Executable,task.Title);
+        }
+        private List<Entry> PinnedApps(DockItem pin){
+            // A pin made from the launcher names its app. A pinned file only has its program.
+            if(!String.IsNullOrEmpty(pin.AppId)){var known=Find(pin);return known==null?new List<Entry>():new List<Entry>{known};}
+            return String.IsNullOrEmpty(pin.Executable)?new List<Entry>():menu.AppsOf(pin.Executable,pin.Name);
+        }
+        private bool noting;
+        private void StackChanged(){if(!noting && !disposed && prefs.DockEnabled)foreach(var window in windows)window.RenderStack();}
+        internal void ChooseStack(string source){prefs.DockStackSource=source;menu.Save();menu.SyncDockSetting();Refresh();}
+        internal void HideStatus(){prefs.DockStatus=false;menu.Save();menu.SyncDockSetting();Refresh();Tick();}
+        // The connections shown by the bar. They are read in the background, about every two
+        // seconds, and only while a bar is on screen.
+        private readonly LinkReader links=new LinkReader();
+        private readonly Stopwatch linkClock=Stopwatch.StartNew();
+        private bool reading;
+        internal LinkState Links {get;private set;}
+        private void ReadLinks(){
+            if(reading || disposed || !windows.Any(w=>w.StatusShown) || (Links!=null && linkClock.ElapsedMilliseconds<1900))return;
+            reading=true;linkClock.Restart();var ui=menu.Window.Dispatcher;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate{
+                LinkState next=null;
+                try{next=links.Read();}catch(Exception ex){Debug.WriteLine(ex);}
+                if(ui.HasShutdownStarted)return;
+                ui.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
+                    reading=false;
+                    if(next==null || disposed || next.Same(Links))return;
+                    Links=next;foreach(var window in windows)window.UpdateStatus();
+                }));
+            });
+        }
         private void ScanTasks(){
             if(scanning || disposed || !prefs.DockEnabled)return;
             scanning=true;var snapshot=tasks;
@@ -103,7 +142,15 @@ namespace NourLauncher {
                         var a=tasks[i];var b=next[i];
                         if(!a.SameWindow(b) || a.AppId!=b.AppId || a.Executable!=b.Executable){changed=true;break;}
                     }
-                    if(changed){tasks=next;Refresh();}
+                    // The windows found first were there before the dock: nothing was opened.
+                    bool first=!scanned;scanned=true;
+                    if(changed){
+                        var before=tasks;tasks=next;
+                        noting=true;
+                        try{if(!first)foreach(var task in next)if(!before.Any(x=>x.SameWindow(task)))menu.NoteOpened(Menu.MainApp(AppsOf(task)));}
+                        finally{noting=false;}
+                        Refresh();
+                    }
                     else {
                         for(int i=0;i<next.Count;i++){
                             if(tasks[i].Title==next[i].Title)continue;
@@ -134,7 +181,7 @@ namespace NourLauncher {
         internal void Apply(){
             if(disposed)return;
             Motion.Configure();
-            if(!prefs.DockEnabled){timer.Stop();CloseWindows();tasks=new List<DockTask>();return;}
+            if(!prefs.DockEnabled){timer.Stop();CloseWindows();tasks=new List<DockTask>();scanned=false;return;}
             var screens=Screens();var signature=Signature(screens);
             if(signature!=monitorSignature || windows.Count==0){
                 CloseWindows();monitorSignature=signature;
@@ -151,6 +198,7 @@ namespace NourLauncher {
             if(prefs.DockMonitor!="Pointer" && Signature(screens)!=monitorSignature){Apply();return;}
             ScanTasks();
             foreach(var window in windows)window.Tick();
+            ReadLinks();
         }
         internal void Refresh(){foreach(var window in windows)window.Render();}
         internal Preferences Prefs{get{return prefs;}}
@@ -191,7 +239,7 @@ namespace NourLauncher {
             }catch(Exception ex){MessageBox.Show(ex.Message,"Nour Launcher dock");}
         }
         internal string Executable(DockItem item){var entry=Find(item);return entry!=null && !String.IsNullOrEmpty(entry.Executable)?entry.Executable:item.Executable;}
-        public void Dispose(){disposed=true;menu.ResolveLauncherAnchor=null;menu.Window.IsVisibleChanged-=MenuVisibilityChanged;Motion.Dispose();timer.Stop();menu.DockPinRequested-=PinEntry;menu.CatalogChanged-=Refresh;CloseWindows();}
+        public void Dispose(){disposed=true;menu.ResolveLauncherAnchor=null;menu.Window.IsVisibleChanged-=MenuVisibilityChanged;Motion.Dispose();timer.Stop();menu.DockPinRequested-=PinEntry;menu.CatalogChanged-=Refresh;menu.ShelvesChanged-=StackChanged;CloseWindows();}
     }
     internal sealed class DockWindow:Window {
         private readonly DockController controller;
@@ -200,6 +248,14 @@ namespace NourLauncher {
         private readonly StackPanel stack;
         private readonly ScrollViewer scroll;
         private readonly Dictionary<DockTask,Button> liveButtons=new Dictionary<DockTask,Button>();
+        private readonly AppFan fan=new AppFan();
+        private readonly DockStatusBar status;
+        private Button stackButton;
+        private List<Entry> stackApps=new List<Entry>();
+        internal AppFan Fan {get{return fan;}}
+        internal DockStatusBar Status {get{return status;}}
+        internal bool StatusShown {get{return status.Shown;}}
+        internal void UpdateStatus(){status.Update(controller.Links);if(controller.Prefs.DockStatus)Limit();}
         internal bool Busy{get{return pressed!=null && Mouse.LeftButton==MouseButtonState.Pressed || stack.Children.OfType<Button>().Any(b=>b.IsPressed || (b.ContextMenu!=null && b.ContextMenu.IsOpen)) || glass.ContextMenu.IsOpen;}}
         internal bool OnScreen(Drawing.Rectangle r){return screen.Bounds.IntersectsWith(r);}
         internal IntPtr Handle{get{return shown?hwnd:IntPtr.Zero;}}
@@ -304,11 +360,13 @@ namespace NourLauncher {
             scroll.PreviewMouseWheel+=delegate(object sender,MouseWheelEventArgs e){
                 if(Horizontal)scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset-e.Delta);else scroll.ScrollToVerticalOffset(scroll.VerticalOffset-e.Delta);e.Handled=true;
             };
+            status=new DockStatusBar(controller,screen.Bounds,StatusPlacement);
+            fan.OpenChanged+=delegate{RenderStack();};
             glass.ContextMenu=new ContextMenu();
             glass.ContextMenuOpening+=delegate{glass.ContextMenu.Items.Clear();AddContext(glass.ContextMenu,"Add shortcut…",Browse);AddContext(glass.ContextMenu,"Open Nour Launcher",controller.OpenLauncher);};
             Render();
         }
-        private static void AddContext(ContextMenu menu,string name,Action action){
+        internal static void AddContext(ContextMenu menu,string name,Action action){
             var entry=new MenuItem{Header=name};entry.Click+=delegate{action();};menu.Items.Add(entry);
         }
         private void Browse(){
@@ -328,15 +386,13 @@ namespace NourLauncher {
         internal void Render(){
             var p=controller.Prefs;
             Topmost=p.DockTopmost;stack.Orientation=Horizontal?Orientation.Horizontal:Orientation.Vertical;
-            double dpi=Desktop.Scale(screen.Bounds);
-            scroll.MaxWidth=Horizontal?Math.Max(100,screen.Bounds.Width/dpi-32-p.DockPadding*2):Double.PositiveInfinity;
-            scroll.MaxHeight=Horizontal?Double.PositiveInfinity:Math.Max(100,screen.Bounds.Height/dpi-32-p.DockPadding*2);
+            status.Dress(p);
             double pad=p.DockPadding,end=pad+(p.DockRoundEnds?Math.Max(4,p.DockIconSize*.13):0);
-            glass.Padding=Horizontal?new Thickness(end,pad,end,pad):new Thickness(pad,end,pad,end);
+            glass.Padding=Horizontal?new Thickness(end,pad,end,pad):new Thickness(pad,end,pad,end);Limit();
             byte alpha=(byte)Math.Round(255*Math.Max(0,Math.Min(100,p.DockOpacity))/100.0);
             glass.BorderBrush=new SolidColorBrush(Color.FromArgb((byte)(alpha*.52),225,238,248));
             glass.Background=new LinearGradientBrush(Color.FromArgb(alpha,75,96,113),Color.FromArgb(alpha,21,31,43),90);
-            stack.Children.Clear();liveButtons.Clear();launcherImage=null;
+            stack.Children.Clear();liveButtons.Clear();launcherImage=null;stackButton=null;
             if(p.DockShowLauncher)stack.Children.Add(MakeTile(null,"Nour Launcher",LauncherIcon(),controller.OpenLauncher,null));
             bool inTasks=false;
             foreach(var slot in controller.Slots()){
@@ -359,9 +415,89 @@ namespace NourLauncher {
                 Action action=delegate{if(task!=null)controller.Motion.Execute(task,WindowCommand.Toggle);else controller.Activate(pin);};
                 stack.Children.Add(MakeTile(pin,name,icon,action,task));
             }
+            stackApps=controller.StackApps();
+            if(stackApps.Count>0){
+                stackButton=MakeStack();stack.Children.Add(stackButton);
+                UpdateLayout();Position();ApplyCorners();return;
+            }
             var add=new Button{Template=tiles,Content="+",ToolTip="Add shortcut",FontSize=23,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Width=p.DockIconSize*.65,Height=p.DockIconSize*.65,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(5)};
             System.Windows.Automation.AutomationProperties.SetName(add,"Add shortcut");add.Click+=delegate{Browse();};stack.Children.Add(add);
             UpdateLayout();Position();ApplyCorners();
+        }
+        // The dock is centred, so what the bar takes in its corner is kept free on both sides.
+        private void Limit(){
+            var p=controller.Prefs;double dpi=Desktop.Scale(screen.Bounds),edge=20+(Horizontal?glass.Padding.Left:glass.Padding.Top)*2;
+            var area=Area();double length=(Horizontal?area.Width:area.Height)/dpi,taken=0;
+            if(p.DockStatus && p.DockPosition!="Left")taken=2*((Horizontal?status.DesiredWidth:DockStatusBar.BarHeight(p.DockIconSize))+22);
+            double most=Math.Max(100,length-edge-Math.Max(12,taken));
+            scroll.MaxWidth=Horizontal?most:Double.PositiveInfinity;scroll.MaxHeight=Horizontal?Double.PositiveInfinity:most;
+        }
+        // In the corner at the end of the dock's own edge, or at the bottom for a dock at the side.
+        private Drawing.Rectangle StatusPlacement(double width,double height){
+            var area=Area();double dpi=Desktop.Scale(screen.Bounds);
+            int w=(int)Math.Ceiling(width*dpi),h=(int)Math.Ceiling(height*dpi),margin=(int)(10*dpi);
+            return new Drawing.Rectangle(area.Right-w-margin,controller.Prefs.DockPosition=="Top"?area.Top+margin:area.Bottom-h-margin,w,h);
+        }
+        private static bool Same(List<Entry> a,List<Entry> b){return a.Count==b.Count && !a.Where((x,n)=>!ReferenceEquals(x,b[n])).Any();}
+        private bool stackOpen;
+        // Redraws only the stack, and the whole dock only when the stack comes or goes.
+        internal void RenderStack(){
+            var next=controller.StackApps();
+            if((next.Count>0)!=(stackButton!=null)){Render();return;}
+            if(stackButton==null || (Same(next,stackApps) && stackOpen==fan.IsOpen))return;
+            stackApps=next;
+            // Keep the button itself while it is being pressed, so that its click arrives.
+            FillStack(stackButton);
+        }
+        private void FillStack(Button button){
+            var p=controller.Prefs;stackOpen=fan.IsOpen;
+            var image=AppFan.Tile(stackApps,p.DockIconSize,p.DockPosition,stackOpen);
+            var scale=new ScaleTransform(1,1);image.RenderTransform=scale;image.RenderTransformOrigin=new Point(.5,.5);
+            if(button.IsMouseOver && p.DockMagnify)scale.ScaleX=scale.ScaleY=1.16;
+            var content=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};content.Children.Add(image);
+            // The same room as the running mark of the other icons.
+            content.Children.Add(new Border{Width=5,Height=5,Margin=new Thickness(0,4,0,0)});
+            button.Content=content;button.ToolTip=stackOpen?null:NourLook.Say(p.DockStackSource);
+            System.Windows.Automation.AutomationProperties.SetName(button,(stackOpen?"Close ":"Open ")+(p.DockStackSource==Menu.FavoriteApps?"favourite apps":"recent apps"));
+        }
+        private FrameworkElement StackImage {get{return (FrameworkElement)((StackPanel)stackButton.Content).Children[0];}}
+        private Button MakeStack(){
+            var p=controller.Prefs;
+            var button=new Button{Template=tiles,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(3),Margin=new Thickness(p.DockSpacing/2,2,p.DockSpacing/2,2),Focusable=false};
+            ToolTipService.SetInitialShowDelay(button,260);
+            FillStack(button);
+            button.Click+=delegate{ToggleFan();};
+            button.MouseEnter+=delegate{if(p.DockMagnify)Animate((ScaleTransform)StackImage.RenderTransform,1.16);};
+            button.MouseLeave+=delegate{Animate((ScaleTransform)StackImage.RenderTransform,1);};
+            button.ContextMenu=new ContextMenu();
+            button.ContextMenuOpening+=delegate{
+                fan.Dismiss();
+                var context=button.ContextMenu;context.Items.Clear();
+                foreach(string source in new[]{Menu.RecentApps,Menu.FavoriteApps}){
+                    string chosen=source;
+                    AddContext(context,"Show "+(source==Menu.RecentApps?"recent apps":"favourites"),delegate{controller.ChooseStack(chosen);});
+                    ((MenuItem)context.Items[context.Items.Count-1]).IsChecked=p.DockStackSource==source;
+                }
+                context.Items.Add(new Separator());
+                AddContext(context,"Add shortcut…",Browse);
+            };
+            return button;
+        }
+        internal void ToggleFan(){
+            if(fan.IsOpen){fan.Dismiss();return;}
+            if(stackButton==null || !shown || stackApps.Count==0)return;
+            status.Calendar.Dismiss();
+            // The picture was just replaced when the fan closed in this same moment.
+            UpdateLayout();var image=StackImage;var middle=image.PointToScreen(new Point(image.ActualWidth/2,image.ActualHeight/2));
+            string side=controller.Prefs.DockPosition;
+            double face=side=="Top"?bounds.Bottom-middle.Y:side=="Left"?bounds.Right-middle.X:side=="Right"?middle.X-bounds.Left:middle.Y-bounds.Top;
+            fan.Show(stackApps,new Drawing.Point((int)Math.Round(middle.X),(int)Math.Round(middle.Y)),face,screen.Bounds,Desktop.Scale(screen.Bounds),controller.Prefs,
+                OnStack,entry=>controller.Activate(DockItem.FromEntry(entry)),controller.PinEntry);
+        }
+        private bool OnStack(Drawing.Point point){
+            if(stackButton==null || !shown || !stackButton.IsVisible)return false;
+            var at=stackButton.PointFromScreen(new Point(point.X,point.Y));
+            return at.X>=0 && at.Y>=0 && at.X<=stackButton.ActualWidth && at.Y<=stackButton.ActualHeight;
         }
         private static BitmapSource LauncherIcon(){
             var bmp=new BitmapImage();
@@ -460,11 +596,13 @@ namespace NourLauncher {
             // Acrylic otherwise paints the rectangle behind transparent WPF corners.
             DockNative.RoundGlass(hwnd,radius*Desktop.Scale(screen.Bounds));
         }
-        private Drawing.Rectangle Placement(double width,double height){
-            var p=controller.Prefs;
-            var area=(Forms.Screen.AllScreens.FirstOrDefault(display=>display.DeviceName==screen.DeviceName)??screen).WorkingArea;
+        private Drawing.Rectangle Area(){
             // A hidden native taskbar can still reserve its old work area; use screen edge in that case.
-            if(p.HideTaskbar && TaskbarNative.IsHidden())area=screen.Bounds;
+            if(controller.Prefs.HideTaskbar && TaskbarNative.IsHidden())return screen.Bounds;
+            return (Forms.Screen.AllScreens.FirstOrDefault(display=>display.DeviceName==screen.DeviceName)??screen).WorkingArea;
+        }
+        private Drawing.Rectangle Placement(double width,double height){
+            var p=controller.Prefs;var area=Area();
             double dpi=Desktop.Scale(screen.Bounds);
             int w=(int)Math.Ceiling(width*dpi),h=(int)Math.Ceiling(height*dpi),margin=(int)(10*dpi);
             int x=area.Left+(area.Width-w)/2,y=area.Top+(area.Height-h)/2;
@@ -480,17 +618,22 @@ namespace NourLauncher {
         }
         internal void Tick(){
             var p=controller.Prefs;
-            if(shown)Position();
+            // The usable area changes when the taskbar comes or goes.
+            if(shown){Limit();Position();}
             var mouse=Forms.Cursor.Position;var area=screen.Bounds;
             bool edge=area.Contains(mouse) && (p.DockPosition=="Left"?mouse.X-area.Left<=4:p.DockPosition=="Right"?area.Right-mouse.X<=5:p.DockPosition=="Top"?mouse.Y-area.Top<=4:area.Bottom-mouse.Y<=5);
-            bool near=bounds.Contains(mouse) || edge;
+            bool near=bounds.Contains(mouse) || edge || (status.Shown && status.Bounds.Contains(mouse)) || fan.IsOpen || status.Busy;
             if(near)lastNear=DateTime.UtcNow;
             bool allowed=!controller.LauncherVisible && !(p.DockHideFullscreen && DockNative.Fullscreen(screen.Bounds));
             bool visible=allowed && (!p.DockAutoHide || near || (DateTime.UtcNow-lastNear).TotalMilliseconds<900 || glass.IsMouseOver || stack.Children.OfType<Button>().Any(b=>b.ContextMenu!=null && b.ContextMenu.IsOpen) || (glass.ContextMenu!=null && glass.ContextMenu.IsOpen));
-            if(visible && !shown){Show();shown=true;bounds=Drawing.Rectangle.Empty;Position();ApplyCorners();}
-            else if(!visible && shown){Hide();shown=false;}
-
+            if(visible && !shown){
+                Show();shown=true;bounds=Drawing.Rectangle.Empty;Position();ApplyCorners();
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(delegate{if(shown){fan.Prepare();status.Calendar.Prepare();}}));
+            }
+            else if(!visible && shown){fan.DismissNow();Hide();shown=false;}
+            status.Update(null);status.Present(visible && p.DockStatus);
         }
+        protected override void OnClosed(EventArgs e){fan.Close();status.Close();base.OnClosed(e);}
     }
     internal static partial class DockNative {
         [StructLayout(LayoutKind.Sequential)] private struct Rect {public int L,T,R,B;}

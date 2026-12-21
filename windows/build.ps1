@@ -16,6 +16,9 @@ $arguments += "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')"
 foreach ($asset in 'Launcher.xaml','Launcher.png') {
     $arguments += "/resource:$(Join-Path $PSScriptRoot $asset),$asset"
 }
+$fonts = Join-Path $OutputDirectory 'fonts.resources'
+& (Join-Path $PSScriptRoot 'fonts.ps1') -Path $fonts
+$arguments += "/resource:$fonts,Nour Launcher.g.resources"
 $arguments += (Get-ChildItem -Path $PSScriptRoot -Filter '*.cs').FullName
 & (Join-Path $framework 'csc.exe') @arguments
 if ($LASTEXITCODE -ne 0) { throw 'The launcher failed to compile.' }

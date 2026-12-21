@@ -324,6 +324,7 @@ namespace NourLauncher {
             foreach(string id in Prefs.Favorites){Entry e;if(map.TryGetValue(id,out e)) favorites.Children.Add(Tile(e,"favorite"));}
             foreach(string id in Prefs.Recent){Entry e;if(map.TryGetValue(id,out e)) recents.Children.Add(Tile(e,"recent"));}
             ShowIf(Get<TextBlock>("FavEmpty"),favorites.Children.Count==0);ShowIf(Get<TextBlock>("RecentEmpty"),recents.Children.Count==0);
+            if(ShelvesChanged!=null)ShelvesChanged();
         }
         private Button Tile(Entry entry,string kind){
             bool row=kind=="list",compact=kind=="recent";
@@ -344,7 +345,7 @@ namespace NourLauncher {
             button.ContextMenuOpening+=delegate{
                 var menu=button.ContextMenu;menu.Items.Clear();
                 bool pinned=Prefs.Favorites.Contains(entry.Id);
-                var pin=new MenuItem{Header=pinned?"Unpin from favorites":"Pin to favorites"};pin.Click+=delegate{Pin(entry.Id,!pinned);};menu.Items.Add(pin);
+                var pin=new MenuItem{Header=pinned?"Unpin from favourites":"Pin to favourites"};pin.Click+=delegate{Pin(entry.Id,!pinned);};menu.Items.Add(pin);
                 var dockPin=new MenuItem{Header="Pin to desktop dock",IsEnabled=DockPinRequested!=null};
                 dockPin.Click+=delegate{if(DockPinRequested!=null)DockPinRequested(entry);};menu.Items.Add(dockPin);
             };
@@ -389,11 +390,8 @@ namespace NourLauncher {
             Hide();actionPending=true;
             catalog.Launch(entry,delegate(string error){
                 actionPending=false;
-                if(error==null){
-                    Prefs.Recent.Remove(entry.Id);Prefs.Recent.Insert(0,entry.Id);
-                    if(Prefs.Recent.Count>16)Prefs.Recent.RemoveRange(16,Prefs.Recent.Count-16);
-                    RenderShelves();Changed();
-                }else{Show(false);MessageBox.Show(Window,"Windows could not open "+entry.Name+".\n\n"+error,"Nour Launcher",MessageBoxButton.OK,MessageBoxImage.Information);}
+                if(error==null)NoteOpened(entry);
+                else{Show(false);MessageBox.Show(Window,"Windows could not open "+entry.Name+".\n\n"+error,"Nour Launcher",MessageBoxButton.OK,MessageBoxImage.Information);}
             });
         }
         private void AddSystem(string name,string glyph){

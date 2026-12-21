@@ -20,6 +20,10 @@ foreach ($test in Get-ChildItem (Join-Path $PSScriptRoot 'tests') -Filter '*Test
     $log = @(& cmd.exe /c "`"$exe`" 2>&1")
     $code = $LASTEXITCODE
     $log | ForEach-Object { Write-Host $_ }
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        # Show skipped checks on the run's summary page too.
+        $log | Where-Object { $_ -match '^NOTE ' } | ForEach-Object { Write-Host "::notice title=$name::$_" }
+    }
     if ($code -ne 0) {
         # Go on with the other tests, so that one run shows every failure.
         $failed += $name

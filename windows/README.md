@@ -106,7 +106,8 @@ can blink for one frame before the genie starts.
 
 A window's picture is copied when its motion starts. A minimized window's picture
 stays in graphics memory until it is restored, for at most eight windows, and
-nothing is written to disk.
+nothing is written to disk. Windows itself keeps only a placeholder for a
+window minimized this way, so its own previews show no window content until then.
 
 **Dock surface.** Fully rounded ends and **Dock transparency** control the look of
 the dock. The native acrylic layer was removed because it tinted pixels outside

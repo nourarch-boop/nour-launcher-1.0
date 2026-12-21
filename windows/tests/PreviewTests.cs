@@ -88,7 +88,8 @@ namespace NourLauncher {
                 Console.WriteLine("Display refresh: {0:F1} Hz",1000/period);
                 var screen=Forms.Screen.PrimaryScreen.Bounds;
                 using(var backdrop=new Forms.Form{StartPosition=Forms.FormStartPosition.Manual,ShowInTaskbar=false,FormBorderStyle=Forms.FormBorderStyle.None,BackColor=Color.Magenta,Bounds=new Rectangle(screen.Left+100,screen.Top+80,1300,1100),TopMost=true})
-                using(var source=new Forms.Form{Text="Genie source",StartPosition=Forms.FormStartPosition.Manual,Bounds=new Rectangle(screen.Left+260,screen.Top+160,820,560),BackColor=Color.Lime,TopMost=true})
+                // Without a taskbar button it has no dock icon, so an installed launcher leaves it alone.
+                using(var source=new Forms.Form{Text="Genie source",ShowInTaskbar=false,StartPosition=Forms.FormStartPosition.Manual,Bounds=new Rectangle(screen.Left+260,screen.Top+160,820,560),BackColor=Color.Lime,TopMost=true})
                 using(var capture=new WindowCapture()){
                     var right=new Forms.Panel{Dock=Forms.DockStyle.Right,Width=300,BackColor=Color.Navy};source.Controls.Add(right);
                     backdrop.Show();source.Show();Pump(400);

@@ -30,6 +30,18 @@ namespace NourLauncher {
                 Dispatcher.PushFrame(frame);
             }
         }
+        // Returns in the tick that starts the clock. Without a graphics card one frame can outlast
+        // the whole 350 ms, and a timed poll would find the motion already over.
+        private static void WaitForStart(ClockGroup motion){
+            var frame=new DispatcherFrame();
+            var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};
+            limit.Tick+=delegate{frame.Continue=false;};
+            EventHandler changed=delegate{if(motion.CurrentState==ClockState.Active)frame.Continue=false;};
+            motion.CurrentStateInvalidated+=changed;limit.Start();
+            if(motion.CurrentState!=ClockState.Active)Dispatcher.PushFrame(frame);
+            limit.Stop();motion.CurrentStateInvalidated-=changed;
+            if(motion.CurrentState!=ClockState.Active)throw new TimeoutException("Opening animation did not start");
+        }
         private static void Escape(Menu menu){
             var key=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(menu.Window),
                 Environment.TickCount,Key.Escape){RoutedEvent=Keyboard.PreviewKeyDownEvent};
@@ -84,7 +96,7 @@ namespace NourLauncher {
                     var anchor=surface.RenderTransformOrigin;
                     var motion=Motion(menu);
                     Check(motion.Timeline.Duration.TimeSpan.TotalMilliseconds==350,"350 ms open");
-                    PumpUntil(delegate{return motion.CurrentProgress>0;});
+                    WaitForStart(motion);
                     foreach(int hz in new[]{60,120,144})CheckReversals(menu,zoom,hz);
                     Motion(menu).Controller.SeekAlignedToLastTick(TimeSpan.FromMilliseconds(70),TimeSeekOrigin.BeginTime);
                     double size=zoom.ScaleX,alpha=grid.Opacity;

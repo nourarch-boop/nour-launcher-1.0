@@ -7,7 +7,7 @@ if (!(Test-Path (Join-Path $framework 'csc.exe'))) {
 $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
     'System.Xml.dll','Microsoft.CSharp.dll','System.Xaml.dll','WPF\WindowsBase.dll',
     'WPF\PresentationCore.dll','WPF\PresentationFramework.dll')
-$arguments = @('/nologo','/target:winexe','/platform:anycpu','/optimize+','/utf8output','/codepage:65001')
+$arguments = @('/nologo','/target:winexe','/platform:anycpu','/optimize+','/utf8output','/codepage:65001','/unsafe')
 foreach ($ref in $refs) { $arguments += "/reference:$(Join-Path $framework $ref)" }
 [void][IO.Directory]::CreateDirectory($OutputDirectory)
 $arguments += "/out:$(Join-Path $OutputDirectory 'Nour Launcher.exe')"

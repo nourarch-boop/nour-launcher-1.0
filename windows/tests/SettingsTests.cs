@@ -49,6 +49,13 @@ namespace NourLauncher {
                         Check(panel.IsAncestorOf(menu.Get<Slider>(name)),name+" is inside the popup");
                     }
                     Check(picker.ActualWidth>260 && panel.ActualHeight>380 && panel.ActualHeight<700,"popup fits a normal desktop");
+                    var middle=panel.TranslatePoint(new Point(panel.ActualWidth/2,panel.ActualHeight/2),frame);
+                    Check(Math.Abs(middle.X-frame.ActualWidth/2)<1 && Math.Abs(middle.Y-frame.ActualHeight/2)<1,"floating settings centered on launcher");
+                    var list=menu.Get<ScrollViewer>("SettingsScroll");
+                    Click(menu.Get<Button>("JumpDock"));frame.UpdateLayout();
+                    Check(list.VerticalOffset>300,"Dock button jumps to the dock controls");
+                    Click(menu.Get<Button>("JumpColor"));frame.UpdateLayout();
+                    Check(list.VerticalOffset==0,"Appearance button returns to top");
                     if(args.Length>0)Render(layer,args[0]);
                     text.Text="#00FF00";
                     Check(((SolidColorBrush)shade.Fill).Color==Colors.Lime && Math.Abs(hue.Value-120)<.01,"hex updates the live background and hue");

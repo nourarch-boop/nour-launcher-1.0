@@ -12,7 +12,7 @@ using Forms=System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("Nour Launcher")]
 [assembly:System.Reflection.AssemblyDescription("Full-screen application launcher for Windows")]
 [assembly:System.Reflection.AssemblyProduct("Nour Launcher")]
-[assembly:System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.7")]
 
 namespace NourLauncher {
     internal sealed class Host:IDisposable {
@@ -55,7 +55,7 @@ namespace NourLauncher {
             options.Items.Add("Restore Windows taskbar",null,delegate{RestoreTaskbar();});
             options.Items.Add("Exit Nour Launcher",null,delegate{Application.Current.Shutdown();});
             icon=Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location);
-            tray=new Forms.NotifyIcon{Text="Nour Launcher "+currentBuild.Version.ToString(3),Icon=icon,ContextMenuStrip=options,Visible=true};
+            tray=new Forms.NotifyIcon{Text="Nour Launcher "+currentBuild.Version.ToString(4),Icon=icon,ContextMenuStrip=options,Visible=true};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e){if(e.Button==Forms.MouseButtons.Left) Open();};
             dock=new DockController(menu,Open);
             menu.DesktopSettingsChanged+=ApplyDesktopSettings;

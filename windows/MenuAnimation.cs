@@ -6,9 +6,22 @@ using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace NourLauncher {
+    // Convert physical screen pixels to the relative point WPF scales about.
+    internal struct LauncherAnchor {
+        internal readonly System.Drawing.Rectangle Screen;
+        internal readonly Point Origin;
+        internal LauncherAnchor(System.Drawing.Rectangle screen,Point point){
+            Screen=screen;
+            Origin=new Point(Math.Max(0,Math.Min(1,(point.X-screen.Left)/screen.Width)),
+                             Math.Max(0,Math.Min(1,(point.Y-screen.Top)/screen.Height)));
+        }
+    }
+
     internal sealed partial class Menu {
+        internal Func<System.Drawing.Rectangle,LauncherAnchor?> ResolveLauncherAnchor;
+        private System.Drawing.Rectangle animationScreen;
         // Keep the transparent host fixed to the monitor. Scale the complete launcher
-        // around Start, independently of the Frame's small-screen layout transform.
+        // around the launcher icon, independently of the Frame's small-screen layout transform.
         private readonly ScaleTransform zoom=new ScaleTransform(0,0);
         private readonly Grid surface,glassLayer;
         private readonly UIElement[] fadeTargets;
@@ -39,6 +52,13 @@ namespace NourLauncher {
         }
 
         private void Animate(bool open) {
+            // A completed opening can span dock changes. The full-size transform is
+            // independent of its origin, so it is safe to retarget here, never in flight.
+            if(!open && transition==null && ResolveLauncherAnchor!=null){
+                var target=ResolveLauncherAnchor(animationScreen);
+                if(target.HasValue && target.Value.Screen==animationScreen)surface.RenderTransformOrigin=target.Value.Origin;
+                else if(!target.HasValue)surface.RenderTransformOrigin=TaskbarStartButton.Origin(animationScreen);
+            }
             IsOpen=open;
             surface.IsHitTestVisible=open;
             bool freshOpen=open && transition==null;

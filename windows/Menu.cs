@@ -68,6 +68,12 @@ namespace NourLauncher {
             Get<Button>("GridView").Click+=delegate{View(false);};
             search.TextChanged+=delegate {Get<TextBlock>("SearchHint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
             scroll.ScrollChanged+=delegate(object sender,ScrollChangedEventArgs e){if(e.ViewportWidthChange!=0) SizeTiles();};
+            Get<Grid>("ApplicationViewport").SizeChanged+=delegate{FitApplicationRows();};
+            // A wheel gesture over the clear half still scrolls the catalog below.
+            Get<Grid>("ApplicationArea").MouseWheel+=delegate(object sender,MouseWheelEventArgs e){
+                if(e.Handled || scroll.ScrollableHeight<=0)return;
+                scroll.ScrollToVerticalOffset(scroll.VerticalOffset-e.Delta*.65);e.Handled=true;
+            };
             var recentScroll=Get<ScrollViewer>("RecentScroll");
             recentScroll.PreviewMouseWheel+=delegate(object sender,MouseWheelEventArgs e){
                 if(recentScroll.ScrollableWidth<=0)return;
@@ -177,6 +183,10 @@ namespace NourLauncher {
             opening=true;
             try {
                 var area=Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
+                // Resolve before showing the menu, while the dock's rendered icon is still available.
+                var anchor=ResolveLauncherAnchor==null?null:ResolveLauncherAnchor(area);
+                if(anchor.HasValue)area=anchor.Value.Screen;
+                animationScreen=area;
                 double dpi=Desktop.Scale(area),w=area.Width/dpi,h=area.Height/dpi;
                 // Keep all three columns reachable on portrait and scaled displays.
                 double scale=Math.Min(1,Math.Min(w/850,h/535));
@@ -192,7 +202,7 @@ namespace NourLauncher {
                 if(Get<Image>("Backdrop").Source==null)Get<Image>("Backdrop").Source=Desktop.Wallpaper();
                 Get<TextBlock>("DateText").Text=DateTime.Today.ToString("D",CultureInfo.CurrentCulture);
                 ResetForOpen();
-                surface.RenderTransformOrigin=TaskbarStartButton.Origin(area);
+                surface.RenderTransformOrigin=anchor.HasValue?anchor.Value.Origin:TaskbarStartButton.Origin(area);
                 // A subpixel footprint lets WPF prepare the cached layers before the
                 // first visible frame. A singular transform would cull the whole tree.
                 zoom.ScaleX=zoom.ScaleY=.5/Math.Max(area.Width,area.Height);
@@ -259,7 +269,20 @@ namespace NourLauncher {
             status.Text=loadError!=null?"Could not read Windows apps. Use Refresh applications in the tray menu.":loading?"Loading applications…":q.Length!=0?"No applications match “"+q+"”.":"No applications found.";
             ShowIf(status,filtered.Count==0 || loadError!=null);
         }
+        private void FitApplicationRows(){
+            // Reserve half the panel outside the scroller. Place whole rows along the
+            // bottom when there is room, without clipping a row on compact screens.
+            double space=Get<Grid>("ApplicationViewport").ActualHeight;
+            double row=applications.Children.Count==0?0:((FrameworkElement)applications.Children[0]).Height;
+            double gap=0;
+            if(row>0 && space>=row){
+                double rows=Math.Floor((space+.01)/row);
+                gap=Math.Max(0,space-rows*row);
+            }
+            if(Math.Abs(scroll.Margin.Top-gap)>.01)scroll.Margin=new Thickness(0,gap,0,0);
+        }
         private void SizeTiles(){
+            FitApplicationRows();
             if(scroll.ViewportWidth<=1)return;
             double width=Math.Max(42,scroll.ViewportWidth-2);
             applications.ItemWidth=Prefs.ListMode?width:width/Math.Max(1,Math.Floor(width/((CleanGrid?136:104)+40*(IconScale-1)+Prefs.GridSpacingX)));

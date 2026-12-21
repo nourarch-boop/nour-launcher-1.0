@@ -98,10 +98,18 @@
         </StackPanel></Border>
        </Grid>
       </StackPanel>
-      <Button Name="FolderBack" DockPanel.Dock="Top" HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,0,0,10" Background="#55202F3E"/>
-      <Grid><ScrollViewer Name="AppScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" CanContentScroll="False" Focusable="False">
-       <WrapPanel Name="Applications" KeyboardNavigation.DirectionalNavigation="Contained"/>
-      </ScrollViewer><TextBlock Name="AppStatus" Text="Loading applications…" Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="3,10"/></Grid>
+      <Grid Name="ApplicationArea" Background="Transparent" ClipToBounds="True">
+       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+       <DockPanel Name="LowerApplications" Grid.Row="1" ClipToBounds="True">
+        <Button Name="FolderBack" DockPanel.Dock="Top" HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,0,0,10" Background="#55202F3E"/>
+        <Grid Name="ApplicationViewport" ClipToBounds="True">
+         <ScrollViewer Name="AppScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" CanContentScroll="False" Focusable="False">
+          <WrapPanel Name="Applications" KeyboardNavigation.DirectionalNavigation="Contained"/>
+         </ScrollViewer>
+         <TextBlock Name="AppStatus" Text="Loading applications…" Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="3,10"/>
+        </Grid>
+       </DockPanel>
+      </Grid>
      </DockPanel></Border>
      <GridSplitter Name="RecentGrip" Grid.Row="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Height="12" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" Focusable="False"><GridSplitter.Template><ControlTemplate TargetType="GridSplitter"><Grid Background="Transparent"><Border Width="35" Height="3" CornerRadius="2" Background="#3BBDCAD3" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></ControlTemplate></GridSplitter.Template></GridSplitter>
      <Border Name="RecentCard" Grid.Row="2" Style="{StaticResource Panel}" Padding="14,8"><DockPanel>
@@ -133,11 +141,11 @@
      </Border></ContentControl>
     </Grid>
    </Grid>
-   <Grid Name="SettingsLayer" Grid.RowSpan="2" Background="Transparent" Visibility="Collapsed">
-    <Border Name="SettingsPanel" Width="370" MaxHeight="650" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-            Margin="0,0,0,60" Padding="20,15,20,15" CornerRadius="18" Background="#FF1D2A38"
+   <Grid Name="SettingsLayer" Grid.RowSpan="2" Panel.ZIndex="20" Background="#6307101C" Margin="-32,-24" Visibility="Collapsed">
+    <Border Name="SettingsPanel" MaxWidth="510" MaxHeight="680" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Launcher settings"
+            Margin="24" Padding="24,20,24,22" CornerRadius="24" Background="#FF1B2939"
             BorderBrush="#565D7B8D" BorderThickness="1" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="Cycle">
-     <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="4" Opacity=".32"/></Border.Effect>
+     <Border.Effect><DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity=".46"/></Border.Effect>
      <DockPanel>
       <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
        <TextBlock Text="Settings" Style="{StaticResource Heading}" FontSize="20"/>
@@ -145,8 +153,41 @@
         <TextBlock Style="{StaticResource Symbol}" FontSize="14" Text="&#xE8BB;"/>
        </Button>
       </Grid>
+      <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="-3,0,-3,16">
+       <Button Name="JumpColor" Content="Appearance" Margin="3,0" Padding="3,8" Background="#2B4153"/>
+       <Button Name="JumpLayout" Content="Layout" Margin="3,0" Padding="3,8" Background="#2B4153"/>
+       <Button Name="JumpDock" Content="Dock" Margin="3,0" Padding="3,8" Background="#2B4153"/>
+       <Button Name="JumpWindows" Content="Windows" Margin="3,0" Padding="3,8" Background="#2B4153"/>
+      </UniformGrid>
       <ScrollViewer Name="SettingsScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
-       <StackPanel Name="SettingsItems" Margin="1,0,1,0">
+       <ScrollViewer.Resources>
+        <Style TargetType="ScrollBar">
+         <Setter Property="Width" Value="10"/>
+         <Setter Property="Template">
+          <Setter.Value>
+           <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent" Margin="1,0">
+             <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+              <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
+              <Track.Thumb>
+               <Thumb MinHeight="26" Background="#60788C">
+                <Thumb.Template><ControlTemplate TargetType="Thumb">
+                 <Border Background="{TemplateBinding Background}" CornerRadius="4" Margin="1,0"/>
+                 <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#9CE4D9"/></Trigger>
+                 </ControlTemplate.Triggers>
+                </ControlTemplate></Thumb.Template>
+               </Thumb>
+              </Track.Thumb>
+              <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/></Track.IncreaseRepeatButton>
+             </Track>
+            </Grid>
+           </ControlTemplate>
+          </Setter.Value>
+         </Setter>
+        </Style>
+       </ScrollViewer.Resources>
+       <StackPanel Name="SettingsItems" Margin="1,0,10,0">
         <TextBlock Text="Background color" FontWeight="SemiBold" Margin="0,0,0,10"/>
         <Grid Name="ColorField" Height="132" Focusable="True" Cursor="Cross" Background="Transparent"
               AutomationProperties.Name="Saturation and brightness" AutomationProperties.HelpText="Use left and right for saturation, up and down for brightness.">

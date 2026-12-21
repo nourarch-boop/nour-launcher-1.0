@@ -17,7 +17,7 @@ namespace NourLauncher {
         private string folderCategory;
         private ComboBox layoutPreset;
         private CheckBox showCategories,showOverview,showFavorites,showNames,showSearch,groupFolders;
-        private CheckBox dockEnabled,dockTopmost,dockAutoHide,dockMagnify,dockRunning,dockFullscreen,dockLauncher,hideTaskbar,startup;
+        private CheckBox dockEnabled,dockTopmost,dockAutoHide,dockMagnify,dockRunning,dockFullscreen,dockLauncher,roundEnds,magicMotion,hideTaskbar,startup;
         private Slider spacingX,spacingY;
         private readonly Dictionary<string,ComboBox> choices=new Dictionary<string,ComboBox>();
         private readonly Dictionary<string,Slider> ranges=new Dictionary<string,Slider>();
@@ -26,7 +26,13 @@ namespace NourLauncher {
         internal void LaunchDockEntry(Entry entry){catalog.Launch(entry,delegate(string error){if(error!=null)MessageBox.Show(error,"Nour Launcher");});}
         private void Section(Panel panel,string title){
             panel.Children.Add(new Border{Height=1,Background=BrushFor("#334B6172"),Margin=new Thickness(0,17,0,12)});
-            panel.Children.Add(new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,FontSize=16,Margin=new Thickness(0,0,0,8)});
+            var header=new TextBlock{Text=title,FontWeight=FontWeights.SemiBold,FontSize=16,Margin=new Thickness(0,0,0,8)};
+            panel.Children.Add(header);
+            var jump=Get<Button>(title=="Desktop dock"?"JumpDock":title=="Windows integration"?"JumpWindows":"JumpLayout");
+            jump.Click+=delegate{
+                var scroll=Get<ScrollViewer>("SettingsScroll");
+                scroll.ScrollToVerticalOffset(Math.Max(0,header.TranslatePoint(new Point(0,0),panel).Y-4));
+            };
         }
         private CheckBox ToggleSetting(Panel panel,string title,bool value,Action<bool> change){
             var box=new CheckBox{Content=title,IsChecked=value,Foreground=Brushes.White,Margin=new Thickness(0,4,0,6)};
@@ -47,7 +53,7 @@ namespace NourLauncher {
             var slider=new Slider{Minimum=min,Maximum=max,Value=Double.IsNaN(value)?min:value,TickFrequency=1,IsSnapToTickEnabled=true,Style=(Style)Window.FindResource("SettingsSlider")};
             label.Text=Math.Round(slider.Value).ToString();
             slider.ValueChanged+=delegate{label.Text=Math.Round(slider.Value).ToString();if(!syncingLayout)change(slider.Value);};
-            panel.Children.Add(slider);ranges[title]=slider;return slider;
+            Label(slider,title);panel.Children.Add(slider);ranges[title]=slider;return slider;
         }
         private void ActionButton(Panel panel,string title,Action click){
             var button=new Button{Content=title,Background=BrushFor("#263E50"),HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,5,0,2)};
@@ -55,6 +61,7 @@ namespace NourLauncher {
         }
         private void BindLayoutSettings(){
             var panel=Get<StackPanel>("SettingsItems");
+            Get<Button>("JumpColor").Click+=delegate{Get<ScrollViewer>("SettingsScroll").ScrollToTop();};
             Section(panel,"Layout & appearance");
             layoutPreset=Choice(panel,"Layout preset",new[]{"Classic","Clean Grid","Custom"},CurrentPreset(),delegate(string value){
                 if(value=="Custom")return;
@@ -74,6 +81,12 @@ namespace NourLauncher {
             ActionButton(panel,"Restore classic layout",delegate{Prefs.ShowCategories=Prefs.ShowOverview=Prefs.ShowFavorites=Prefs.ShowNames=Prefs.ShowSearch=true;Prefs.GroupFolders=Prefs.ListMode=false;Prefs.GridSpacingX=Prefs.GridSpacingY=0;LayoutChanged();});
             Section(panel,"Desktop dock");
             dockEnabled=ToggleSetting(panel,"Enable glass desktop dock",Prefs.DockEnabled,v=>{Prefs.DockEnabled=v;DesktopChanged();});
+            panel.Children.Add(new TextBlock{Text="Open windows appear automatically. Right-click a window to pin its app. Pinned apps stay when their windows close.",TextWrapping=TextWrapping.Wrap,Foreground=Muted,FontSize=12,Margin=new Thickness(0,2,0,8)});
+            magicMotion=ToggleSetting(panel,"Magic window effect",Prefs.MagicMotion,v=>{
+                Prefs.MagicMotion=v;ranges["Window animation (ms)"].IsEnabled=v;DesktopChanged();
+            });
+            Range(panel,"Window animation (ms)",200,800,Prefs.MotionDuration,v=>{Prefs.MotionDuration=v;DesktopChanged();}).IsEnabled=Prefs.MagicMotion;
+            panel.Children.Add(new TextBlock{Text="Click the active window’s icon to minimize it. Click again to restore. Right-click for more window controls.",TextWrapping=TextWrapping.Wrap,Foreground=Muted,FontSize=12,Margin=new Thickness(0,1,0,9)});
             dockTopmost=ToggleSetting(panel,"Always on top",Prefs.DockTopmost,v=>{Prefs.DockTopmost=v;DesktopChanged();});
             dockAutoHide=ToggleSetting(panel,"Auto-hide at screen edge",Prefs.DockAutoHide,v=>{Prefs.DockAutoHide=v;DesktopChanged();});
             dockMagnify=ToggleSetting(panel,"Magnify icons on hover",Prefs.DockMagnify,v=>{Prefs.DockMagnify=v;DesktopChanged();});
@@ -85,9 +98,12 @@ namespace NourLauncher {
             Range(panel,"Icon size (px)",28,80,Prefs.DockIconSize,v=>{Prefs.DockIconSize=v;DesktopChanged();});
             Range(panel,"Icon spacing",2,24,Prefs.DockSpacing,v=>{Prefs.DockSpacing=v;DesktopChanged();});
             Range(panel,"Padding",4,24,Prefs.DockPadding,v=>{Prefs.DockPadding=v;DesktopChanged();});
-            Range(panel,"Corner radius",6,32,Prefs.DockRadius,v=>{Prefs.DockRadius=v;DesktopChanged();});
-            Range(panel,"Glass opacity (%)",25,100,Prefs.DockOpacity,v=>{Prefs.DockOpacity=v;DesktopChanged();});
-            Range(panel,"Glass blur strength (%)",0,100,Prefs.DockBlur,v=>{Prefs.DockBlur=v;DesktopChanged();});
+            roundEnds=ToggleSetting(panel,"Fully rounded ends",Prefs.DockRoundEnds,v=>{
+                Prefs.DockRoundEnds=v;ranges["Corner radius"].IsEnabled=!v;DesktopChanged();
+            });
+            Range(panel,"Corner radius",6,64,Prefs.DockRadius,v=>{Prefs.DockRadius=v;DesktopChanged();}).IsEnabled=!Prefs.DockRoundEnds;
+            Range(panel,"Dock transparency (%)",0,100,100-Prefs.DockOpacity,v=>{Prefs.DockOpacity=100-v;DesktopChanged();});
+            panel.Children.Add(new TextBlock{Text="At 100%, only the icons and indicators remain visible.",TextWrapping=TextWrapping.Wrap,Foreground=Muted,FontSize=12,Margin=new Thickness(0,1,0,6)});
             Range(panel,"Hover animation (ms)",0,350,Prefs.DockAnimation,v=>{Prefs.DockAnimation=v;DesktopChanged();});
             ActionButton(panel,"Restore default dock settings",ResetDock);
             Section(panel,"Windows integration");
@@ -105,15 +121,18 @@ namespace NourLauncher {
             Prefs.DockEnabled=d.DockEnabled;Prefs.DockTopmost=d.DockTopmost;Prefs.DockAutoHide=d.DockAutoHide;
             Prefs.DockMagnify=d.DockMagnify;Prefs.DockRunning=d.DockRunning;Prefs.DockHideFullscreen=d.DockHideFullscreen;Prefs.DockShowLauncher=d.DockShowLauncher;
             Prefs.DockPosition=d.DockPosition;Prefs.DockMonitor=d.DockMonitor;Prefs.DockIconSize=d.DockIconSize;
-            Prefs.DockSpacing=d.DockSpacing;Prefs.DockPadding=d.DockPadding;Prefs.DockRadius=d.DockRadius;
-            Prefs.DockOpacity=d.DockOpacity;Prefs.DockBlur=d.DockBlur;Prefs.DockAnimation=d.DockAnimation;
+            Prefs.DockSpacing=d.DockSpacing;Prefs.DockPadding=d.DockPadding;Prefs.DockRadius=d.DockRadius;Prefs.DockRoundEnds=d.DockRoundEnds;
+            Prefs.DockOpacity=d.DockOpacity;Prefs.DockBlur=d.DockBlur;Prefs.DockAnimation=d.DockAnimation;Prefs.MagicMotion=d.MagicMotion;Prefs.MotionDuration=d.MotionDuration;
             syncingLayout=true;
             dockEnabled.IsChecked=Prefs.DockEnabled;dockTopmost.IsChecked=Prefs.DockTopmost;dockAutoHide.IsChecked=Prefs.DockAutoHide;
             dockMagnify.IsChecked=Prefs.DockMagnify;dockRunning.IsChecked=Prefs.DockRunning;dockFullscreen.IsChecked=Prefs.DockHideFullscreen;dockLauncher.IsChecked=Prefs.DockShowLauncher;
             choices["Position"].SelectedItem=Prefs.DockPosition;choices["Monitor"].SelectedItem=Prefs.DockMonitor;
             ranges["Icon size (px)"].Value=Prefs.DockIconSize;ranges["Icon spacing"].Value=Prefs.DockSpacing;
             ranges["Padding"].Value=Prefs.DockPadding;ranges["Corner radius"].Value=Prefs.DockRadius;
-            ranges["Glass opacity (%)"].Value=Prefs.DockOpacity;ranges["Glass blur strength (%)"].Value=Prefs.DockBlur;
+            roundEnds.IsChecked=Prefs.DockRoundEnds;ranges["Corner radius"].IsEnabled=!Prefs.DockRoundEnds;
+            ranges["Dock transparency (%)"].Value=100-Prefs.DockOpacity;
+            magicMotion.IsChecked=Prefs.MagicMotion;ranges["Window animation (ms)"].Value=Prefs.MotionDuration;
+            ranges["Window animation (ms)"].IsEnabled=Prefs.MagicMotion;
             ranges["Hover animation (ms)"].Value=Prefs.DockAnimation;syncingLayout=false;
             DesktopChanged();
         }

@@ -45,18 +45,13 @@ retained when their panels are hidden. In clean mode grid view is used. Reset do
 Under **Desktop dock**, enable the separate glass dock. Right-click an icon in
 the launcher and select **Pin to desktop dock**, drop files, .lnk shortcuts or
 folders from Explorer onto it, or click + to browse for files. Drag dock icons
-to reorder; right-click an icon to unpin or move it. Click an icon to open or
-activate its existing window where a Win32 executable can be identified.
-Running indicators are best-effort for classic apps; packaged or protected
-processes may not expose matching executable paths. The dock is hidden while
+to reorder; right-click an icon to unpin or move it. Click an icon to open it or
+switch to its window. The dock is hidden while
 the launcher or a detected fullscreen application is visible. The dock's
 position, monitor, transparency and other preferences are independent of the
 launcher. With auto-hide, move the pointer to the corresponding display edge.
 
-Glass uses best-effort Windows compositor acrylic with a translucent gradient
-fallback on systems or layered windows that do not support acrylic. The blur
-slider controls the acrylic effect on/off (Windows does not expose a reliable
-arbitrary blur radius for this type of window). Screen edge and fullscreen
+The dock surface is a translucent gradient. Screen edge and fullscreen
 behavior can vary with display scaling and Windows Explorer settings.
 
 Under **Windows integration**, Hide Windows taskbar is off by default. With it
@@ -80,3 +75,50 @@ to compile and run all tests. On a real Windows desktop, manually verify drag
 and drop, acrylic, display scaling and fullscreen, Win-key shortcuts,
 double-tap, taskbar recovery after terminating the launcher **only**, and
 Explorer restart before relying on the new integration.
+
+## New in 1.1.0.7 — open windows in the dock and the genie effect
+
+**Open windows.** The dock shows a separate icon for every open window, including
+minimized ones. Click the active window's icon to minimize it and click again to
+restore it; clicking a background window switches to it. Right-click for the
+window controls or to pin the app. Unpinning keeps open windows visible.
+
+**Genie effect.** Minimizing a window pours it into its own dock icon, and
+restoring it from the dock pours it back out to exactly where it was. This works
+for a minimize from the dock, the window's title bar, the keyboard, or the app
+itself, with the dock on any edge. The graphics card draws one frame for every
+refresh of the display, so the effect runs at the monitor's full rate. Turn it on
+or off with **Magic window effect** in the dock settings, where **Window
+animation** sets its duration, initially 440 ms.
+
+Windows announces a minimize that starts outside the dock shortly before its own
+animation toward the taskbar begins to move. The dock then covers the window with
+a still picture of itself, stops the native animation behind it and starts the
+genie. Nothing is loaded into other apps, and no Windows setting is changed.
+
+Windows' own animation remains for maximizing, for restoring from the taskbar or
+with Alt+Tab, and for minimizing full-screen apps without a title bar, windows
+running as administrator, windows without a dock icon on screen, and all but the
+active window when many are minimized together. It also remains if Windows
+animations are turned off for apps, if a window blocks screen capture, or if the
+graphics card cannot draw a transparent window. A window with transparent edges
+can blink for one frame before the genie starts.
+
+A window's picture is copied when its motion starts. A minimized window's picture
+stays in graphics memory until it is restored, for at most eight windows, and
+nothing is written to disk.
+
+**Dock surface.** Fully rounded ends and **Dock transparency** control the look of
+the dock. The native acrylic layer was removed because it tinted pixels outside
+the rounded ends. The launcher's own blur setting is unchanged.
+
+**Launcher.** The opening animation starts at the Nour Launcher icon in the dock
+and falls back to Windows Start or the bottom center. The upper half of the
+application area stays clear, and the icons scroll in the lower half above the
+recent apps. Settings opens in the center, with buttons that jump to Appearance,
+Layout, Dock and Windows.
+
+**Tests.** `./test.ps1` runs every test. Two more checks need a real desktop with
+a graphics card and are started by hand after compiling: `WindowDockTests.exe
+motion` measures the effect frame by frame, and `tests/RealApps.cs` minimizes and
+restores its own windows of Explorer, Edge, Calculator and a console.

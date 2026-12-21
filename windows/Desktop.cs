@@ -29,6 +29,9 @@ namespace NourLauncher {
         public string DockPosition="Bottom", DockMonitor="Primary";
         public double DockIconSize=46, DockSpacing=8, DockPadding=10, DockRadius=22, DockOpacity=70, DockBlur=100, DockAnimation=120;
         public List<DockItem> DockItems=new List<DockItem>();
+        public bool DockRoundEnds=true;
+        public bool MagicMotion=true;
+        public double MotionDuration=440;
         public bool HideTaskbar=false;
         public int DoubleWinInterval=350;
         internal static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Nour Launcher","settings.xml"); } }

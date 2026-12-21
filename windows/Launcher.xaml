@@ -22,8 +22,35 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style x:Key="Panel" TargetType="Border"><Setter Property="Background" Value="#88303B48"/><Setter Property="BorderBrush" Value="#30C3D7DF"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="17"/><Setter Property="Padding" Value="16"/></Style>
-  <Style x:Key="Heading" TargetType="TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#F6FAFF"/></Style>
+  <!-- An app or a command: an icon with its name, without a box around it. -->
+  <Style x:Key="Tile" TargetType="Button">
+   <Setter Property="Foreground" Value="#F6FAFF"/><Setter Property="Background" Value="Transparent"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Grid Background="Transparent">
+     <Border x:Name="Ring" Margin="0,-8,0,0" CornerRadius="16" BorderThickness="1.5" BorderBrush="Transparent"/>
+     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Top"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Ring" Property="Background" Value="#1CFFFFFF"/><Setter TargetName="Ring" Property="BorderBrush" Value="#A4EDE0"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Pill" TargetType="Button">
+   <Setter Property="Foreground" Value="#F6FAFF"/><Setter Property="Background" Value="#24FFFFFF"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Face" Background="{TemplateBinding Background}" CornerRadius="20" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Background" Value="#40FFFFFF"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Face" Property="BorderBrush" Value="#A4EDE0"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Background" Value="#1AFFFFFF"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- Every card keeps its content 32 from its sides and 20 from its top, so headings and icons line up. -->
+  <Style x:Key="Panel" TargetType="Border"><Setter Property="Background" Value="#7A2B323D"/><Setter Property="BorderBrush" Value="#26FFFFFF"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="20"/><Setter Property="Padding" Value="31,19,31,13"/></Style>
+  <Style x:Key="Caps" TargetType="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="Height" Value="14"/><Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
   <Style x:Key="Quiet" TargetType="TextBlock"><Setter Property="Foreground" Value="{StaticResource Soft}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
   <Style x:Key="Splitter" TargetType="GridSplitter"><Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/><Setter Property="ShowsPreview" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GridSplitter"><Grid Background="Transparent"><Border x:Name="Grip" Background="#3BBDCAD3" CornerRadius="2" Width="3" Height="35" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#A4EEE0"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key="Symbol" TargetType="TextBlock"><Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
@@ -37,79 +64,81 @@
   <Grid Name="Frame" Margin="32,24">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <Grid Name="Header" Margin="0,0,0,19">
-    <StackPanel Name="BrandGroup" Orientation="Horizontal" HorizontalAlignment="Left"><Image Name="Brand" Width="34" Height="34" Margin="0,0,10,0"/><TextBlock Text="Nour Launcher" FontSize="21" FontWeight="SemiBold"/></StackPanel>
+    <StackPanel Name="BrandGroup" Orientation="Horizontal" HorizontalAlignment="Left"><Image Name="Brand" Width="34" Height="34" Margin="0,0,10,0"/><TextBlock Text="Nour Launcher" FontFamily="Georgia" FontSize="21"/></StackPanel>
     <ContentControl HorizontalContentAlignment="Stretch" Name="HeaderSearch" HorizontalAlignment="Center" Width="330" VerticalAlignment="Center" Visibility="Collapsed"/>
-    <ContentControl HorizontalContentAlignment="Stretch" Name="HeaderSettings" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,44,0" Visibility="Collapsed"/>
-    <Button Name="CloseMenu" HorizontalAlignment="Right" ToolTip="Close menu (Esc)" AutomationProperties.Name="Close menu" Width="36" Height="36" Padding="0" Background="#293F5261"><TextBlock Style="{StaticResource Symbol}" Text="&#xE8BB;"/></Button>
+    <ContentControl HorizontalContentAlignment="Stretch" Name="HeaderSettings" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,52,0" Visibility="Collapsed"/>
+    <Button Name="CloseMenu" HorizontalAlignment="Right" ToolTip="Close menu (Esc)" AutomationProperties.Name="Close menu" Style="{StaticResource Pill}" Width="40" Height="40" Padding="0"><ContentControl Name="CloseIcon" Focusable="False"/></Button>
    </Grid>
    <Grid Grid.Row="1" Name="Columns">
     <Grid.ColumnDefinitions><ColumnDefinition Name="LeftCol" Width="262" MinWidth="130"/><ColumnDefinition Name="LeftGap" Width="14"/><ColumnDefinition Width="*" MinWidth="140"/><ColumnDefinition Name="RightGap" Width="14"/><ColumnDefinition Name="RightCol" Width="254" MinWidth="150"/></Grid.ColumnDefinitions>
     <Grid Name="LeftPanel">
-     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="12"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <Border Name="FavCard" Style="{StaticResource Panel}"><DockPanel><TextBlock DockPanel.Dock="Top" Text="Favourites" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
-      <Grid><ScrollViewer Name="FavoriteScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><WrapPanel Name="Favorites"/></ScrollViewer>
-       <TextBlock Name="FavEmpty" Text="Drag an app here, or right-click it to pin." Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="0,8,0,0"/></Grid>
+     <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="12"/><RowDefinition Name="SystemRow" Height="128"/></Grid.RowDefinitions>
+     <Border Name="FavCard" Style="{StaticResource Panel}"><DockPanel><TextBlock Name="FavoritesLabel" DockPanel.Dock="Top" Style="{StaticResource Caps}"/>
+      <Grid Margin="-30,-8,-30,0"><ScrollViewer Name="FavoriteScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><Border Padding="0,8,0,0"><WrapPanel Name="Favorites"/></Border></ScrollViewer>
+       <TextBlock Name="FavEmpty" Text="Drag an app here, or right-click it to pin." Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="30,8,30,0"/></Grid>
      </DockPanel></Border>
-     <Border Grid.Row="2" Style="{StaticResource Panel}"><StackPanel><TextBlock Text="System" Style="{StaticResource Heading}" Margin="0,0,0,7"/><WrapPanel Name="SystemActions"/></StackPanel></Border>
+     <Border Grid.Row="2" Style="{StaticResource Panel}"><DockPanel><TextBlock Name="SystemLabel" DockPanel.Dock="Top" Style="{StaticResource Caps}"/><Grid Name="SystemArea"><WrapPanel Name="SystemActions"/></Grid></DockPanel></Border>
     </Grid>
     <GridSplitter Name="LeftGrip" Grid.Column="1" Style="{StaticResource Splitter}" HorizontalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
     <Grid Grid.Column="2">
      <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="100"/><RowDefinition Name="RecentGap" Height="12"/><RowDefinition Name="RecentRow" Height="132" MinHeight="78"/></Grid.RowDefinitions>
      <Border Style="{StaticResource Panel}" Name="AppsCard"><DockPanel>
       <StackPanel Name="OverviewHeader" DockPanel.Dock="Top">
-       <TextBlock Name="DateText" Style="{StaticResource Quiet}" Margin="0,0,0,5"/>
+       <TextBlock Name="DateText" Style="{StaticResource Caps}" Margin="0,0,0,7"/>
        <Grid Margin="0,0,0,14">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <TextBlock Name="AppsTitle" Text="Nour apps" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-        <Border Grid.Column="1" CornerRadius="8" Background="#55202F3E" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
-         <Button Name="GridView" Padding="6,5" ToolTip="Grid view" AutomationProperties.Name="Grid view"><TextBlock Style="{StaticResource Symbol}" Text="&#xECA5;"/></Button>
-         <Button Name="ListView" Padding="6,5" ToolTip="List view" AutomationProperties.Name="List view"><TextBlock Style="{StaticResource Symbol}" Text="&#xEA37;"/></Button>
+        <TextBlock Name="AppsTitle" Text="Nour apps" FontFamily="Georgia" FontSize="28" TextTrimming="CharacterEllipsis"/>
+        <Border Grid.Column="1" CornerRadius="11" Padding="3" Background="#1FFFFFFF" VerticalAlignment="Center"><StackPanel Orientation="Horizontal">
+         <Button Name="GridView" Width="36" Height="28" Padding="0" ToolTip="Grid view" AutomationProperties.Name="Grid view"><ContentControl Name="GridIcon" Focusable="False"/></Button>
+         <Button Name="ListView" Width="36" Height="28" Margin="2,0,0,0" Padding="0" ToolTip="List view" AutomationProperties.Name="List view"><ContentControl Name="ListIcon" Focusable="False"/></Button>
         </StackPanel></Border>
        </Grid>
       </StackPanel>
-      <Grid Name="ApplicationArea" Background="Transparent" ClipToBounds="True">
+      <Grid Name="ApplicationArea" Margin="-30,0" Background="Transparent" ClipToBounds="True">
        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="*"/></Grid.RowDefinitions>
        <DockPanel Name="LowerApplications" Grid.Row="1" ClipToBounds="True">
-        <Button Name="FolderBack" DockPanel.Dock="Top" HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,0,0,10" Background="#55202F3E"/>
+        <Button Name="FolderBack" DockPanel.Dock="Top" HorizontalAlignment="Left" Visibility="Collapsed" Style="{StaticResource Pill}" Margin="30,8,0,8" Height="34" Padding="14,0"/>
         <Grid Name="ApplicationViewport" ClipToBounds="True">
          <ScrollViewer Name="AppScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly" CanContentScroll="False" Focusable="False">
           <WrapPanel Name="Applications" KeyboardNavigation.DirectionalNavigation="Contained"/>
          </ScrollViewer>
-         <TextBlock Name="AppStatus" Text="Loading applications…" Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="3,10"/>
+         <TextBlock Name="AppStatus" Text="Loading applications…" Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="30,8"/>
         </Grid>
        </DockPanel>
       </Grid>
      </DockPanel></Border>
      <GridSplitter Name="RecentGrip" Grid.Row="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Height="12" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" Focusable="False"><GridSplitter.Template><ControlTemplate TargetType="GridSplitter"><Grid Background="Transparent"><Border Width="35" Height="3" CornerRadius="2" Background="#3BBDCAD3" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid></ControlTemplate></GridSplitter.Template></GridSplitter>
-     <Border Name="RecentCard" Grid.Row="2" Style="{StaticResource Panel}" Padding="14,8"><DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="Most recent apps" Style="{StaticResource Heading}" FontSize="15" Margin="0,0,0,3"/>
-      <Grid><ScrollViewer Name="RecentScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly" Focusable="False"><StackPanel Name="RecentApps" Orientation="Horizontal"/></ScrollViewer>
-       <TextBlock Name="RecentEmpty" Text="Apps you open here will appear here." Style="{StaticResource Quiet}" VerticalAlignment="Center"/></Grid>
+     <Border Name="RecentCard" Grid.Row="2" Style="{StaticResource Panel}"><DockPanel>
+      <TextBlock Name="RecentLabel" DockPanel.Dock="Top" Style="{StaticResource Caps}"/>
+      <Grid Margin="-30,-8,-30,0"><ScrollViewer Name="RecentScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly" Focusable="False"><Border Padding="0,8,0,0" HorizontalAlignment="Left"><WrapPanel Name="RecentApps" VerticalAlignment="Top"/></Border></ScrollViewer>
+       <TextBlock Name="RecentEmpty" Text="Apps you open will appear here." Style="{StaticResource Quiet}" VerticalAlignment="Top" Margin="30,8,30,0"/></Grid>
      </DockPanel></Border>
     </Grid>
     <GridSplitter Name="RightGrip" Grid.Column="3" Style="{StaticResource Splitter}" HorizontalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
     <Grid Name="RightPanel" Grid.Column="4">
-     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="*"/><RowDefinition Height="12"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-     <ContentControl Name="SideSearch" HorizontalContentAlignment="Stretch"><Border Name="SearchCard" Style="{StaticResource Panel}" Padding="12,8"><DockPanel>
-      <TextBlock DockPanel.Dock="Left" Style="{StaticResource Symbol}" Foreground="{StaticResource Accent}" Text="&#xE721;" Margin="0,0,9,0"/>
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="*"/><RowDefinition Height="12"/><RowDefinition Name="LauncherRow" Height="128"/></Grid.RowDefinitions>
+     <ContentControl Name="SideSearch" HorizontalContentAlignment="Stretch"><Border Name="SearchCard" Style="{StaticResource Panel}" Height="42" CornerRadius="21" Padding="17,0"><DockPanel>
+      <ContentControl Name="SearchIcon" DockPanel.Dock="Left" Focusable="False" VerticalAlignment="Center" Margin="0,0,11,0"/>
       <Grid><TextBlock Name="SearchHint" Text="Search applications" Foreground="#B9C6CF" IsHitTestVisible="False" FontSize="13"/>
        <TextBox Name="Search" AutomationProperties.Name="Search applications" Background="Transparent" BorderThickness="0" Foreground="White" CaretBrush="White" Padding="0,4" VerticalContentAlignment="Center"/>
       </Grid></DockPanel></Border></ContentControl>
-     <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="12"><DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="Categories" Style="{StaticResource Heading}" Margin="4,0,0,9"/>
-      <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><StackPanel Name="Categories"/></ScrollViewer>
+     <Border Grid.Row="2" Style="{StaticResource Panel}"><DockPanel>
+      <TextBlock Name="CategoriesLabel" DockPanel.Dock="Top" Style="{StaticResource Caps}" Margin="0,0,0,8"/>
+      <ScrollViewer Margin="-10,0" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly"><StackPanel Name="Categories"/></ScrollViewer>
      </DockPanel></Border>
-     <ContentControl HorizontalContentAlignment="Stretch" Name="SideSettings" Grid.Row="4"><Border Name="SettingsCard" Style="{StaticResource Panel}" Padding="4" CornerRadius="13">
-      <Button Name="SettingsButton" AutomationProperties.Name="Settings" Height="40" HorizontalContentAlignment="Stretch" Padding="11,0">
-       <DockPanel>
-        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Symbol}" Text="&#xE713;" Foreground="{StaticResource Accent}" Margin="0,0,10,0"/>
-        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" Text="&#xE70E;" FontSize="12" Foreground="{StaticResource Soft}"/>
-        <TextBlock Text="Settings" FontWeight="SemiBold"/>
-       </DockPanel>
-      </Button>
-     </Border></ContentControl>
+     <Border Grid.Row="4" Style="{StaticResource Panel}"><DockPanel>
+      <TextBlock Name="LauncherLabel" DockPanel.Dock="Top" Style="{StaticResource Caps}"/>
+      <ContentControl HorizontalContentAlignment="Stretch" Name="SideSettings" VerticalAlignment="Top" Focusable="False"><Border Name="SettingsCard">
+       <Button Name="SettingsButton" Style="{StaticResource Pill}" AutomationProperties.Name="Settings" Height="40" Padding="18,0">
+        <StackPanel Orientation="Horizontal"><ContentControl Name="SettingsIcon" Focusable="False" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="Settings" FontSize="13"/></StackPanel>
+       </Button>
+      </Border></ContentControl>
+     </DockPanel></Border>
     </Grid>
    </Grid>
+   <Border Name="Notice" Grid.RowSpan="2" Panel.ZIndex="10" HorizontalAlignment="Center" VerticalAlignment="Top" Padding="20,0,6,0" Height="44" CornerRadius="22" Background="#F22A2A2A" BorderBrush="#30FFFFFF" BorderThickness="1" Visibility="Collapsed">
+    <StackPanel Orientation="Horizontal"><TextBlock Name="NoticeText" FontSize="13" Foreground="White" Margin="0,0,14,0"/><Button Name="NoticeUndo" Style="{StaticResource Pill}" Content="Undo" FontSize="13" Height="32" Padding="16,0"/></StackPanel>
+   </Border>
    <Grid Name="SettingsLayer" Grid.RowSpan="2" Panel.ZIndex="20" Background="#73000000" Margin="-32,-24" Visibility="Collapsed">
     <Border Name="SettingsPanel" MaxWidth="740" MaxHeight="620" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" AutomationProperties.Name="Launcher settings"
             Margin="24" Padding="36,30,36,26" CornerRadius="20" BorderThickness="1" TextElement.FontSize="13"
@@ -403,6 +432,7 @@
           <TextBlock Name="IconCaption" FontSize="11" Foreground="{StaticResource NourMuted}" Margin="0,16,0,12"/>
           <Grid><TextBlock Text="Icon size"/><TextBlock Name="IconSizeValue" HorizontalAlignment="Right" Foreground="{StaticResource NourMuted}"/></Grid>
           <Slider Name="IconSize" Minimum="60" Maximum="160" SmallChange="5" LargeChange="20" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="Icon size"/>
+          <StackPanel Name="IconOptions" Margin="0,4,0,0"/>
          </StackPanel>
         </Grid>
         <Grid Name="LayoutPage" Visibility="Collapsed"/>

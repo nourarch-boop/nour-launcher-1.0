@@ -16,7 +16,7 @@ Starting with 1.0.3, replacing the executable in place with a higher-version bui
 
 ## Using the columns
 
-- **Favorites and system actions.** Drag an app from the grid, list, search results, or recent dock into Favorites. Drop on empty space to append, or on either half of a favorite to insert before or after it. Drag pinned apps the same way to reorder them. Right-click an app to pin or unpin it. Sleep, restart, shut down, and sign out ask for confirmation.
+- **Favorites and system actions.** Drag an app from the grid, list, search results, or recent dock into Favorites. Drop on empty space to append, or on either half of a favorite to insert before or after it. Drag pinned apps the same way to reorder them. Right-click an app to pin, unpin or hide it. Sleep, restart, shut down, and sign out ask for confirmation.
 - **Applications and recents.** Switch between grid and list views. Click an app to run it. Use the mouse wheel, touchpad, or keyboard to browse the lists with their scrollbars hidden. The recent dock tracks the last 16 distinct apps launched here. Drag the divider above the dock or between columns to resize.
 - **New application alerts.** A glowing green dot appears beside a category when new apps are detected. Open that category to acknowledge its new apps. The unread state survives restarts; the first scan also flags Start Menu shortcuts created within the past day. Shortcut changes trigger an automatic catalog refresh, and freshly created executable shortcuts are included even before Windows indexes them.
 - **Search and categories.** Type a name to search all apps, even when a category is selected. **Enter** opens the first result. **Down** moves focus to the results. **Ctrl+F** returns to search. Categories are assigned locally from application names.
@@ -149,3 +149,26 @@ page, where the stack's contents and number of apps are set as well.
 The interface font of the settings is Inter, under the SIL Open Font License
 (`fonts/Inter-OFL.txt`). It is packed into the program, so nothing is installed. The
 line icons are from Lucide, under the ISC License.
+
+## New in 1.1.0.9 — Mac-style icons, one grid and hidden apps
+
+**Icons.** Every app now stands on the same rounded tile, the way a Mac shows
+them. Artwork that is already square fills its tile, a round logo is continued
+to the corners, and a loose shape such as a gear gets a light or dark tile that
+lets it stand out. Icons are read at 256 pixels, so they stay sharp on a 4K
+screen. The dock, its app stack and category folders use the same tiles. Turn
+off **Same rounded tile behind every icon** under **Settings › Appearance** to
+see each app's own icon instead. **Refresh applications** in the tray menu draws
+all icons again.
+
+**Alignment.** All cards share one grid. Icons have one size everywhere, start
+where their heading starts, and a full row ends at the other edge of its card.
+Recent apps stand under the columns of the applications above them. The cards
+for system, recent apps and settings share their top and height, also while you
+drag the divider. Names start on one line, whether they take one row or two.
+
+**Hidden apps.** Right-click an app and choose **Hide from launcher**. It leaves
+the grid, folders, search, categories, favourites and recent apps. The app stays
+installed, and stays in the dock if you pinned it there. **Undo** is offered for
+a few seconds. Later, **Settings › Layout › Hidden apps** lists every hidden app
+with a **Show** button, and brings it back to its old place.

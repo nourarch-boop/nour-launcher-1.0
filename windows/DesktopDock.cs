@@ -100,6 +100,7 @@ namespace NourLauncher {
             if(!String.IsNullOrEmpty(pin.AppId)){var known=Find(pin);return known==null?new List<Entry>():new List<Entry>{known};}
             return String.IsNullOrEmpty(pin.Executable)?new List<Entry>():menu.AppsOf(pin.Executable,pin.Name);
         }
+        internal Entry PinnedApp(DockItem pin){return pin==null?null:Menu.MainApp(PinnedApps(pin));}
         private bool noting;
         private void StackChanged(){if(!noting && !disposed && prefs.DockEnabled)foreach(var window in windows)window.RenderStack();}
         internal void ChooseStack(string source){prefs.DockStackSource=source;menu.Save();menu.SyncDockSetting();Refresh();}
@@ -362,7 +363,7 @@ namespace NourLauncher {
             };
             status=new DockStatusBar(controller,screen.Bounds,StatusPlacement);
             fan.OpenChanged+=delegate{RenderStack();};
-            glass.ContextMenu=new ContextMenu();
+            glass.ContextMenu=NourLook.RightClick();
             glass.ContextMenuOpening+=delegate{glass.ContextMenu.Items.Clear();AddContext(glass.ContextMenu,"Add shortcut…",Browse);AddContext(glass.ContextMenu,"Open Nour Launcher",controller.OpenLauncher);};
             Render();
         }
@@ -393,7 +394,7 @@ namespace NourLauncher {
             glass.BorderBrush=new SolidColorBrush(Color.FromArgb((byte)(alpha*.52),225,238,248));
             glass.Background=new LinearGradientBrush(Color.FromArgb(alpha,75,96,113),Color.FromArgb(alpha,21,31,43),90);
             stack.Children.Clear();liveButtons.Clear();launcherImage=null;stackButton=null;
-            if(p.DockShowLauncher)stack.Children.Add(MakeTile(null,"Nour Launcher",LauncherIcon(),controller.OpenLauncher,null));
+            if(p.DockShowLauncher)stack.Children.Add(MakeTile(null,"Nour Launcher",p.IconTiles?IconArt.Of(LauncherIcon()):LauncherIcon(),controller.OpenLauncher,null));
             bool inTasks=false;
             foreach(var slot in controller.Slots()){
                 var pin=slot.Pin;
@@ -409,9 +410,7 @@ namespace NourLauncher {
                 }
                 var entry=pin==null?controller.FindApp(task):controller.Find(pin);
                 string name=task!=null?task.Title:(entry==null?pin.Name:entry.Name);
-                var icon=task!=null?task.Icon:null;
-                if(icon==null && entry!=null)icon=entry.Icon;
-                if(icon==null)icon=FileIcon(pin!=null?(pin.Path??pin.Executable):task.Executable);
+                var icon=Face(entry??controller.PinnedApp(pin),pin,task);
                 Action action=delegate{if(task!=null)controller.Motion.Execute(task,WindowCommand.Toggle);else controller.Activate(pin);};
                 stack.Children.Add(MakeTile(pin,name,icon,action,task));
             }
@@ -451,7 +450,7 @@ namespace NourLauncher {
         }
         private void FillStack(Button button){
             var p=controller.Prefs;stackOpen=fan.IsOpen;
-            var image=AppFan.Tile(stackApps,p.DockIconSize,p.DockPosition,stackOpen);
+            var image=AppFan.Tile(stackApps,p.DockIconSize,p.DockPosition,stackOpen,p.IconTiles);
             var scale=new ScaleTransform(1,1);image.RenderTransform=scale;image.RenderTransformOrigin=new Point(.5,.5);
             if(button.IsMouseOver && p.DockMagnify)scale.ScaleX=scale.ScaleY=1.16;
             var content=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};content.Children.Add(image);
@@ -469,7 +468,7 @@ namespace NourLauncher {
             button.Click+=delegate{ToggleFan();};
             button.MouseEnter+=delegate{if(p.DockMagnify)Animate((ScaleTransform)StackImage.RenderTransform,1.16);};
             button.MouseLeave+=delegate{Animate((ScaleTransform)StackImage.RenderTransform,1);};
-            button.ContextMenu=new ContextMenu();
+            button.ContextMenu=NourLook.RightClick();
             button.ContextMenuOpening+=delegate{
                 fan.Dismiss();
                 var context=button.ContextMenu;context.Items.Clear();
@@ -499,10 +498,20 @@ namespace NourLauncher {
             var at=stackButton.PointFromScreen(new Point(point.X,point.Y));
             return at.X>=0 && at.Y>=0 && at.X<=stackButton.ActualWidth && at.Y<=stackButton.ActualHeight;
         }
+        // The same picture as in the launcher. A window's own icon is often only 32 pixels wide.
+        private BitmapSource Face(Entry entry,DockItem pin,DockTask task){
+            bool tiled=controller.Prefs.IconTiles;var known=IconView.Choose(entry,tiled);if(known!=null)return known;
+            var icon=pin==null?null:IconArt.FromFile(pin.Executable);
+            if(icon==null && task!=null)icon=task.Icon;
+            if(icon==null)icon=FileIcon(pin!=null?(pin.Path??pin.Executable):task.Executable);
+            return tiled?IconArt.Of(icon):icon;
+        }
+        private static BitmapSource launcherIcon;
         private static BitmapSource LauncherIcon(){
+            if(launcherIcon!=null)return launcherIcon;
             var bmp=new BitmapImage();
             using(var source=System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.png")){
-                bmp.BeginInit();bmp.StreamSource=source;bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.EndInit();bmp.Freeze();return bmp;
+                bmp.BeginInit();bmp.StreamSource=source;bmp.CacheOption=BitmapCacheOption.OnLoad;bmp.EndInit();bmp.Freeze();return launcherIcon=bmp;
             }
         }
         private static BitmapSource FileIcon(string path){
@@ -534,8 +543,7 @@ namespace NourLauncher {
         private Button MakeTile(DockItem item,string name,BitmapSource icon,Action launch,DockTask task){
             var p=controller.Prefs;double size=p.DockIconSize;
             var content=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};
-            FrameworkElement image=icon!=null?(FrameworkElement)new Image{Source=icon,Width=size,Height=size,Stretch=Stretch.Uniform}:
-                new Border{Width=size,Height=size,CornerRadius=new CornerRadius(9),Background=new SolidColorBrush(Color.FromArgb(120,116,152,170)),Child=new TextBlock{Text=String.IsNullOrEmpty(name)?"?":name.Substring(0,1),FontSize=size*.55,Foreground=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center}};
+            FrameworkElement image=new IconView(icon,name,p.IconTiles,size);
             var scale=new ScaleTransform(1,1);image.RenderTransform=scale;image.RenderTransformOrigin=new Point(.5,.5);
             if(task==null && (item==null || (launcherImage==null &&
                 String.Equals(controller.Executable(item),System.Reflection.Assembly.GetExecutingAssembly().Location,StringComparison.OrdinalIgnoreCase))))
@@ -560,7 +568,7 @@ namespace NourLauncher {
                     pressed=null;e.Handled=true;button.ReleaseMouseCapture();
                     DragDrop.DoDragDrop(button,new DataObject("Nour.DockItem",item.Key),DragDropEffects.Move);
                 };
-                button.ContextMenu=new ContextMenu();
+                button.ContextMenu=NourLook.RightClick();
                 button.ContextMenuOpening+=delegate{
                     var context=button.ContextMenu;context.Items.Clear();
                     if(task==null)AddContext(context,"Open",launch);else Actions(context,task);
@@ -570,7 +578,7 @@ namespace NourLauncher {
                     if(index<p.DockItems.Count-1)AddContext(context,"Move later",delegate{controller.Move(item,index+1);});
                 };
             }else if(task!=null){
-                button.ContextMenu=new ContextMenu();
+                button.ContextMenu=NourLook.RightClick();
                 button.ContextMenuOpening+=delegate{
                     var context=button.ContextMenu;context.Items.Clear();
                     Actions(context,task);

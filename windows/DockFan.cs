@@ -23,7 +23,7 @@ namespace NourLauncher {
             var result=new List<Entry>();
             foreach(string id in ids.Distinct(StringComparer.OrdinalIgnoreCase)){
                 var entry=FindEntry(id);
-                if(entry==null || DockTask.Equal(entry.Executable,self) || skip(entry))continue;
+                if(entry==null || DockTask.Equal(entry.Executable,self) || IsHidden(entry) || skip(entry))continue;
                 result.Add(entry);
                 if(result.Count==wanted)break;
             }
@@ -142,7 +142,7 @@ namespace NourLauncher {
         private Disc MakeDisc(Entry entry,Vector offset,double size,Preferences p,Action<Entry> launch,Action<Entry> pin,bool upright,bool labelRight,Rect box){
             var glass=new Border{Width=size,Height=size,CornerRadius=new CornerRadius(size/2),BorderThickness=new Thickness(1),
                 Background=DockGlass.Fill(p.DockOpacity),BorderBrush=DockGlass.Edge(p.DockOpacity)};
-            var shine=new Border{CornerRadius=new CornerRadius(size/2),Background=Brushes.Transparent,Child=Picture(entry,p.DockIconSize*.86)};
+            var shine=new Border{CornerRadius=new CornerRadius(size/2),Background=Brushes.Transparent,Child=Picture(entry,p.DockIconSize*.86,p.IconTiles)};
             glass.Child=shine;
             var hover=new ScaleTransform(1,1);glass.RenderTransform=hover;glass.RenderTransformOrigin=new Point(.5,.5);
             var grow=new ScaleTransform(.4,.4);var move=new TranslateTransform(-offset.X,-offset.Y);
@@ -161,17 +161,14 @@ namespace NourLauncher {
                 hover.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(1,time));hover.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(1,time));
             };
             button.Click+=delegate{if(!IsOpen)return;Dismiss();launch(entry);};
-            var context=new ContextMenu();
+            var context=NourLook.RightClick();
             DockWindow.AddContext(context,"Open",delegate{Dismiss();launch(entry);});
             DockWindow.AddContext(context,"Pin to dock",delegate{Dismiss();pin(entry);});
             button.ContextMenu=context;
             return new Disc{Button=button,Offset=offset,Move=move,Grow=grow};
         }
-        internal static FrameworkElement Picture(Entry entry,double size){
-            if(entry.Icon==null)return new Border{Width=size,Height=size,CornerRadius=new CornerRadius(size*.2),Background=DockGlass.Solid(120,116,152,170),
-                Child=new TextBlock{Text=String.IsNullOrEmpty(entry.Name)?"?":entry.Name.Substring(0,1),FontSize=size*.55,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};
-            var image=new Image{Source=entry.Icon,Width=size,Height=size,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-            RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);return image;
+        internal static FrameworkElement Picture(Entry entry,double size,bool tiles){
+            return new IconView(IconView.Choose(entry,tiles),entry.Name,tiles,size){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         }
         private static readonly ControlTemplate Bare=new ControlTemplate(typeof(Button)){VisualTree=new FrameworkElementFactory(typeof(ContentPresenter))};
         private void Tell(string name,Vector offset,double size,bool upright,bool right,Rect box){
@@ -210,7 +207,7 @@ namespace NourLauncher {
         }
         protected override bool MenuOpen(){return discs.Any(d=>d.Button.ContextMenu.IsOpen);}
         // The picture on the dock: the first four apps on a disc, or an arrow while the fan is open.
-        internal static FrameworkElement Tile(List<Entry> apps,double size,string edge,bool open){
+        internal static FrameworkElement Tile(List<Entry> apps,double size,string edge,bool open,bool tiles){
             var disc=new Border{Width=size,Height=size,CornerRadius=new CornerRadius(size/2),BorderThickness=new Thickness(1),
                 Background=DockGlass.Solid(38,255,255,255),BorderBrush=DockGlass.Solid(92,225,238,248)};
             if(open){
@@ -218,7 +215,7 @@ namespace NourLauncher {
                 disc.Child=arrow;return disc;
             }
             var grid=new UniformGrid{Rows=2,Columns=2,Width=size*.68,Height=size*.68,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-            foreach(var app in apps.Take(4))grid.Children.Add(Picture(app,size*.285));
+            foreach(var app in apps.Take(4))grid.Children.Add(Picture(app,size*.285,tiles));
             disc.Child=grid;return disc;
         }
     }

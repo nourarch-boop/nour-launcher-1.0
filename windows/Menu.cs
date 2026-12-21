@@ -29,10 +29,10 @@ namespace NourLauncher {
         private bool refreshPending,renderPending;
         private readonly BlurEffect blurEffect=new BlurEffect();
         private readonly TextBox search;
-        private readonly WrapPanel applications,favorites;
-        private readonly StackPanel recents,categories;
+        private readonly WrapPanel applications,favorites,recents;
+        private readonly StackPanel categories;
         private readonly ScrollViewer scroll;
-        private static readonly Brush Accent=BrushFor("#A9E6DC"), Muted=BrushFor("#C4D1DB"), Selected=BrushFor("#394F625F");
+        private static readonly Brush Accent=BrushFor("#A9E6DC"), Muted=BrushFor("#C4D1DB"), Selected=BrushFor("#2BFFFFFF");
         private List<Entry> all=new List<Entry>(),filtered=new List<Entry>();
         private string category=Catalog.NourCategory,loadError;
         private bool loading,dragging,opening,quitting,actionPending;
@@ -44,7 +44,8 @@ namespace NourLauncher {
             if(Prefs.NewApps==null)Prefs.NewApps=new NewAppTracker();
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Launcher.xaml")) Window=(Window)XamlReader.Load(stream);
             search=Get<TextBox>("Search");applications=Get<WrapPanel>("Applications");favorites=Get<WrapPanel>("Favorites");
-            recents=Get<StackPanel>("RecentApps");categories=Get<StackPanel>("Categories");scroll=Get<ScrollViewer>("AppScroll");
+            recents=Get<WrapPanel>("RecentApps");categories=Get<StackPanel>("Categories");scroll=Get<ScrollViewer>("AppScroll");
+            Window.FontFamily=NourLook.Sans;BindGrid();BindHidden();
             surface=Get<Grid>("Surface");surface.RenderTransform=zoom;
             glassLayer=Get<Grid>("GlassLayer");
             fadeTargets=new UIElement[]{scroll,Get<ScrollViewer>("FavoriteScroll"),Get<ScrollViewer>("RecentScroll"),Get<Border>("SearchCard")};
@@ -67,8 +68,6 @@ namespace NourLauncher {
             Get<Button>("ListView").Click+=delegate{View(true);};
             Get<Button>("GridView").Click+=delegate{View(false);};
             search.TextChanged+=delegate {Get<TextBlock>("SearchHint").Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Hidden;Filter();};
-            scroll.ScrollChanged+=delegate(object sender,ScrollChangedEventArgs e){if(e.ViewportWidthChange!=0) SizeTiles();};
-            Get<Grid>("ApplicationViewport").SizeChanged+=delegate{FitApplicationRows();};
             // A wheel gesture over the clear half still scrolls the catalog below.
             Get<Grid>("ApplicationArea").MouseWheel+=delegate(object sender,MouseWheelEventArgs e){
                 if(e.Handled || scroll.ScrollableHeight<=0)return;
@@ -96,13 +95,11 @@ namespace NourLauncher {
                 };
             }
             BindPointerGestures();
-            AddSystem("Lock","\uE72E");AddSystem("Sleep","\uE708");AddSystem("Sign out","\uE8AC");AddSystem("Restart","\uE777");AddSystem("Shut down","\uE7E8");
             RenderShelves();RenderCategories();View(Prefs.ListMode,false);
             WatchStartMenus();Refresh();
         }
         internal T Get<T>(string name) where T:class {return (T)Window.FindName(name);}
         private static Brush BrushFor(string color){var b=(SolidColorBrush)new BrushConverter().ConvertFromString(color);b.Freeze();return b;}
-        private static TextBlock Symbol(string text,int size){return new TextBlock{Text=text,FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=size,VerticalAlignment=VerticalAlignment.Center};}
         private static void Label(DependencyObject element,string name){AutomationProperties.SetName(element,name);}
         private static void ShowIf(UIElement el,bool visible){el.Visibility=visible?Visibility.Visible:Visibility.Collapsed;}
         private void Changed(){saver.Stop();saver.Start();}
@@ -139,7 +136,8 @@ namespace NourLauncher {
                 if(quitting)return;refreshPending=true;catalogRefresh.Stop();catalogRefresh.Start();
             }));
         }
-        internal void Refresh(){
+        internal void Refresh(bool redraw=false){
+            if(redraw)catalog.Redraw();
             if(loading) return;
             loading=true;loadError=null;if(all.Count==0)Filter();
             catalog.Load(delegate(List<Entry> entries,string error){
@@ -152,7 +150,7 @@ namespace NourLauncher {
                     var aliases=entries.Where(x=>x.NoticeKey!=x.Id && !String.IsNullOrEmpty(x.NoticeKey))
                         .GroupBy(x=>x.NoticeKey,StringComparer.OrdinalIgnoreCase)
                         .ToDictionary(x=>x.Key,x=>x.First().Id,StringComparer.OrdinalIgnoreCase);
-                    bool changed=NormalizeShelfIds(Prefs.Favorites,aliases)|NormalizeShelfIds(Prefs.Recent,aliases);
+                    bool changed=NormalizeShelfIds(Prefs.Favorites,aliases)|NormalizeShelfIds(Prefs.Recent,aliases)|NormalizeShelfIds(Prefs.Hidden,aliases);
                     changed|=Prefs.NewApps.Observe(entries.Select(x=>x.NoticeKey),entries.Where(x=>x.RecentShortcut).Select(x=>x.NoticeKey));
                     if(changed)Save();
                 }
@@ -164,7 +162,7 @@ namespace NourLauncher {
         }
         private void RenderCatalog(){
             renderPending=false;
-            RenderCategories();RenderShelves();Filter();if(CatalogChanged!=null)CatalogChanged();
+            RenderCategories();RenderShelves();Filter();RenderHidden();if(CatalogChanged!=null)CatalogChanged();
         }
         private void ResetForOpen(){
             // Selecting the opening category must not acknowledge new-app alerts.
@@ -196,11 +194,11 @@ namespace NourLauncher {
                 left.MaxWidth=Math.Max(left.MinWidth,usable*.36);right.MaxWidth=Math.Max(right.MinWidth,usable*.32);
                 left.Width=new GridLength(Prefs.ShowFavorites?Math.Max(left.MinWidth,Math.Min(Prefs.LeftWidth,left.MaxWidth)):0);
                 right.Width=new GridLength(Prefs.ShowCategories?Math.Max(right.MinWidth,Math.Min(Prefs.RightWidth,right.MaxWidth)):0);
-                var dock=Get<RowDefinition>("RecentRow");dock.MaxHeight=Math.Max(90,h/scale*.34);dock.Height=new GridLength(Prefs.ShowOverview?Math.Max(dock.MinHeight,Math.Min(Prefs.RecentHeight,dock.MaxHeight)):0);
+                var dock=Get<RowDefinition>("RecentRow");dock.MaxHeight=Math.Max(90,h/scale*.34);dock.Height=new GridLength(Prefs.ShowOverview?Math.Min(Prefs.RecentHeight,dock.MaxHeight):0);LevelCards();
                 Get<Image>("Backdrop").Source=null;
                 if(capture)try{Get<Image>("Backdrop").Source=Desktop.Backdrop(area);}catch(System.ComponentModel.Win32Exception){}catch(ArgumentException){}
                 if(Get<Image>("Backdrop").Source==null)Get<Image>("Backdrop").Source=Desktop.Wallpaper();
-                Get<TextBlock>("DateText").Text=DateTime.Today.ToString("D",CultureInfo.CurrentCulture);
+                NourLook.Caps(Get<TextBlock>("DateText"),DateTime.Today.ToString("D",CultureInfo.CurrentCulture));
                 ResetForOpen();
                 surface.RenderTransformOrigin=anchor.HasValue?anchor.Value.Origin:TaskbarStartButton.Origin(area);
                 // A subpixel footprint lets WPF prepare the cached layers before the
@@ -242,24 +240,14 @@ namespace NourLauncher {
         }
         private void Filter(){
             string q=search.Text.Trim();
-            filtered=all.Where(x=>(q.Length!=0 || (folderCategory==null?(category=="All applications" || x.Category==category):x.Category==folderCategory)) && x.Name.IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0)
+            filtered=Listed.Where(x=>(q.Length!=0 || (folderCategory==null?(category=="All applications" || x.Category==category):x.Category==folderCategory)) && x.Name.IndexOf(q,StringComparison.CurrentCultureIgnoreCase)>=0)
                 .OrderByDescending(x=>q.Length!=0 && x.Name.StartsWith(q,StringComparison.CurrentCultureIgnoreCase)).ToList();
             Get<TextBlock>("AppsTitle").Text=q.Length!=0?"Search results":category;
             applications.Children.Clear();
             bool folders=Prefs.GroupFolders && q.Length==0 && category=="All applications" && folderCategory==null;
             if(folders){
                 foreach(var group in filtered.GroupBy(x=>x.Category).OrderBy(x=>x.Key)){
-                    string name=group.Key;
-                    var preview=new UniformGrid{Columns=2,Rows=2,Width=(CleanGrid?54:44)*IconScale,Height=(CleanGrid?54:44)*IconScale};
-                    foreach(var app in group.Take(4)){
-                        if(app.Icon!=null)preview.Children.Add(new Image{Source=app.Icon,Margin=new Thickness(2)});
-                        else preview.Children.Add(new TextBlock{Text=app.Name.Substring(0,1),HorizontalAlignment=HorizontalAlignment.Center,Foreground=Accent});
-                    }
-                    var stack=new StackPanel();
-                    stack.Children.Add(new Border{Background=Selected,CornerRadius=new CornerRadius(11),Padding=new Thickness(5),Margin=new Thickness(0,0,0,5),Child=preview,HorizontalAlignment=HorizontalAlignment.Center});
-                    stack.Children.Add(new TextBlock{Text=name,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,Foreground=Brushes.White,Visibility=Prefs.ShowNames?Visibility.Visible:Visibility.Collapsed});
-                    var button=new Button{Content=stack,ToolTip=name,Height=(CleanGrid?112:94)+40*(IconScale-1)+Prefs.GridSpacingY};
-                    Label(button,name+" folder");button.Click+=delegate{folderCategory=name;Filter();};applications.Children.Add(button);
+                    applications.Children.Add(Folder(group.Key,group));
                 }
             }else foreach(var entry in filtered) applications.Children.Add(Tile(entry,Prefs.ListMode?"list":"grid"));
             var back=Get<Button>("FolderBack");back.Content="‹  All apps / "+folderCategory;
@@ -269,43 +257,26 @@ namespace NourLauncher {
             status.Text=loadError!=null?"Could not read Windows apps. Use Refresh applications in the tray menu.":loading?"Loading applications…":q.Length!=0?"No applications match “"+q+"”.":"No applications found.";
             ShowIf(status,filtered.Count==0 || loadError!=null);
         }
-        private void FitApplicationRows(){
-            // Reserve half the panel outside the scroller. Place whole rows along the
-            // bottom when there is room, without clipping a row on compact screens.
-            double space=Get<Grid>("ApplicationViewport").ActualHeight;
-            double row=applications.Children.Count==0?0:((FrameworkElement)applications.Children[0]).Height;
-            double gap=0;
-            if(row>0 && space>=row){
-                double rows=Math.Floor((space+.01)/row);
-                gap=Math.Max(0,space-rows*row);
-            }
-            if(Math.Abs(scroll.Margin.Top-gap)>.01)scroll.Margin=new Thickness(0,gap,0,0);
-        }
-        private void SizeTiles(){
-            FitApplicationRows();
-            if(scroll.ViewportWidth<=1)return;
-            double width=Math.Max(42,scroll.ViewportWidth-2);
-            applications.ItemWidth=Prefs.ListMode?width:width/Math.Max(1,Math.Floor(width/((CleanGrid?136:104)+40*(IconScale-1)+Prefs.GridSpacingX)));
-        }
         private void RenderCategories(){
             categories.Children.Clear();
-            var groups=all.GroupBy(x=>x.Category).OrderBy(x=>x.Key=="Other"?1:0).ThenBy(x=>x.Key).ToList();
+            var groups=Listed.GroupBy(x=>x.Category).OrderBy(x=>x.Key=="Other"?1:0).ThenBy(x=>x.Key).ToList();
             // The first asynchronous scan starts with an empty catalog.
             if(groups.Count!=0 && category!="All applications" && !groups.Any(x=>x.Key==category))category="All applications";
-            Category("All applications",all.Count,0);foreach(var group in groups)Category(group.Key,group.Count(),group.Count(x=>Prefs.NewApps.IsUnread(x.NoticeKey)));
+            Category("All applications",Listed.Count(),0);foreach(var group in groups)Category(group.Key,group.Count(),group.Count(x=>Prefs.NewApps.IsUnread(x.NoticeKey)));
         }
         private void Category(string name,int count,int newCount){
-            var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition());grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});grid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            grid.Children.Add(new TextBlock{Text=name,TextTrimming=TextTrimming.CharacterEllipsis});
+            var grid=new Grid();foreach(var width in new[]{GridLength.Auto,new GridLength(1,GridUnitType.Star),GridLength.Auto,GridLength.Auto})grid.ColumnDefinitions.Add(new ColumnDefinition{Width=width});
+            var icon=Glyph(name,16);icon.Margin=new Thickness(0,0,12,0);icon.Opacity=category==name?1:.72;grid.Children.Add(icon);
+            var title=new TextBlock{Text=name,FontSize=13,TextTrimming=TextTrimming.CharacterEllipsis};Grid.SetColumn(title,1);grid.Children.Add(title);
             var number=new TextBlock{Text=count.ToString(),Foreground=category==name?Accent:Muted,FontSize=12,Margin=new Thickness(5,0,0,0)};
-            Grid.SetColumn(number,2);grid.Children.Add(number);
+            Grid.SetColumn(number,3);grid.Children.Add(number);
             if(newCount>0){
                 var dot=new System.Windows.Shapes.Ellipse{Width=8,Height=8,Fill=BrushFor("#58E694"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,5,0),IsHitTestVisible=false,
                     Effect=new DropShadowEffect{Color=Colors.LimeGreen,BlurRadius=9,ShadowDepth=0,Opacity=.7}};
-                Grid.SetColumn(dot,1);grid.Children.Add(dot);
+                Grid.SetColumn(dot,2);grid.Children.Add(dot);
             }
             var btn=new Button{Content=grid,HorizontalContentAlignment=HorizontalAlignment.Stretch,Background=name==category?Selected:Brushes.Transparent,
-                Padding=new Thickness(9,7,9,7),Margin=new Thickness(0,1,0,1)};Label(btn,name);
+                Padding=new Thickness(9,0,9,0),Height=36,Margin=new Thickness(0,1,0,1)};Label(btn,name);
             if(newCount>0){string hint=newCount==1?"1 newly installed app":newCount+" newly installed apps";btn.ToolTip=hint;AutomationProperties.SetHelpText(btn,hint);}
             btn.Click+=delegate{
                 category=name;folderCategory=null;
@@ -320,66 +291,11 @@ namespace NourLauncher {
         }
         private void RenderShelves(){
             favorites.Children.Clear();recents.Children.Clear();
-            var map=all.ToDictionary(x=>x.Id,StringComparer.OrdinalIgnoreCase);
+            var map=Listed.ToDictionary(x=>x.Id,StringComparer.OrdinalIgnoreCase);
             foreach(string id in Prefs.Favorites){Entry e;if(map.TryGetValue(id,out e)) favorites.Children.Add(Tile(e,"favorite"));}
             foreach(string id in Prefs.Recent){Entry e;if(map.TryGetValue(id,out e)) recents.Children.Add(Tile(e,"recent"));}
             ShowIf(Get<TextBlock>("FavEmpty"),favorites.Children.Count==0);ShowIf(Get<TextBlock>("RecentEmpty"),recents.Children.Count==0);
             if(ShelvesChanged!=null)ShelvesChanged();
-        }
-        private Button Tile(Entry entry,string kind){
-            bool row=kind=="list",compact=kind=="recent";
-            var content=new StackPanel{Orientation=row?Orientation.Horizontal:Orientation.Vertical};
-            double size=(row?26:compact?32:40)*IconScale;
-            FrameworkElement icon;
-            if(entry.Icon!=null) icon=new Image{Source=entry.Icon,Width=size,Height=size,Stretch=Stretch.Uniform};
-            else icon=new Border{Width=size,Height=size,Background=Selected,CornerRadius=new CornerRadius(7),Child=new TextBlock{Text=entry.Name.Substring(0,1),FontSize=size/1.7,Foreground=Accent,HorizontalAlignment=HorizontalAlignment.Center}};
-            icon.Margin=row?new Thickness(0,0,12,0):new Thickness(0,0,0,5);content.Children.Add(icon);
-            var caption=new TextBlock{Text=entry.Name,TextAlignment=row?TextAlignment.Left:TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,
-                TextWrapping=row?TextWrapping.NoWrap:TextWrapping.Wrap,FontSize=compact?11.5:12.5,MaxHeight=row?24:34};
-            if(row)caption.SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter(),ConverterParameter=size});
-            caption.Visibility=Prefs.ShowNames?Visibility.Visible:Visibility.Collapsed;content.Children.Add(caption);
-            var button=new Button{Content=content,Tag=entry,ToolTip=entry.Name,Padding=row?new Thickness(8,3,8,3):new Thickness(4),
-                Height=row?38:compact?74:94,HorizontalContentAlignment=row?HorizontalAlignment.Left:HorizontalAlignment.Stretch};
-            SizeTile(button,kind);
-            Label(button,entry.Name);button.Click+=delegate{Launch(entry);};
-            button.ContextMenuOpening+=delegate{
-                var menu=button.ContextMenu;menu.Items.Clear();
-                bool pinned=Prefs.Favorites.Contains(entry.Id);
-                var pin=new MenuItem{Header=pinned?"Unpin from favourites":"Pin to favourites"};pin.Click+=delegate{Pin(entry.Id,!pinned);};menu.Items.Add(pin);
-                var dockPin=new MenuItem{Header="Pin to desktop dock",IsEnabled=DockPinRequested!=null};
-                dockPin.Click+=delegate{if(DockPinRequested!=null)DockPinRequested(entry);};menu.Items.Add(dockPin);
-            };
-            button.ContextMenu=new ContextMenu();
-            return button;
-        }
-        private double IconScale {get{return Prefs.IconSize/100.0;}}
-        private void ResizeIcons(bool save){
-            Prefs.IconSize=Get<Slider>("IconSize").Value;
-            Get<TextBlock>("IconSizeValue").Text=Math.Round(Prefs.IconSize)+"%";
-            if(Prefs.GroupFolders && folderCategory==null && category=="All applications"){Filter();}else foreach(Button b in applications.Children)if(b.Tag is Entry)SizeTile(b,Prefs.ListMode?"list":"grid");
-            foreach(Button b in favorites.Children)SizeTile(b,"favorite");
-            foreach(Button b in recents.Children)SizeTile(b,"recent");
-            SizeTiles();
-            var dock=Get<RowDefinition>("RecentRow");
-            dock.MinHeight=!Prefs.ShowOverview?0:IconScale>1?Math.Min(dock.MaxHeight,106+32*(IconScale-1)):78;
-            if(save)Changed();
-        }
-        private void SizeTile(Button button,string kind){
-            bool row=kind=="list",compact=kind=="recent";
-            double baseline=row?26:compact?32:kind=="grid" && CleanGrid?54:40,size=baseline*IconScale,delta=size-baseline;
-            var content=(StackPanel)button.Content;
-            var icon=(FrameworkElement)content.Children[0];
-            icon.Width=size;icon.Height=size;
-            var fallback=icon as Border;
-            if(fallback!=null)((TextBlock)fallback.Child).FontSize=size/1.7;
-            button.Height=(row?38:compact?74:kind=="grid" && CleanGrid?112:94)+delta+(kind=="grid"?Prefs.GridSpacingY:0);
-            if(kind=="grid")button.Margin=new Thickness(Prefs.GridSpacingX/2,0,Prefs.GridSpacingX/2,0);
-            if(kind=="favorite" || compact)button.Width=(compact?78:83)+delta;
-            if(row)((TextBlock)content.Children[1]).SetBinding(FrameworkElement.MaxWidthProperty,new System.Windows.Data.Binding("ViewportWidth"){Source=scroll,Converter=new CaptionWidthConverter(),ConverterParameter=size});
-        }
-        private sealed class CaptionWidthConverter:System.Windows.Data.IValueConverter {
-            public object Convert(object value,Type t,object p,CultureInfo c){return Math.Max(20,(double)value-46-(double)p);}
-            public object ConvertBack(object value,Type t,object p,CultureInfo c){throw new NotSupportedException();}
         }
         private void Pin(string id,bool pinned){
             if(pinned){PlaceFavorite(id,null,false);return;}
@@ -393,11 +309,6 @@ namespace NourLauncher {
                 if(error==null)NoteOpened(entry);
                 else{Show(false);MessageBox.Show(Window,"Windows could not open "+entry.Name+".\n\n"+error,"Nour Launcher",MessageBoxButton.OK,MessageBoxImage.Information);}
             });
-        }
-        private void AddSystem(string name,string glyph){
-            var content=new StackPanel{Orientation=Orientation.Horizontal};var icon=Symbol(glyph,15);icon.Foreground=Muted;icon.Margin=new Thickness(0,0,8,0);
-            content.Children.Add(icon);content.Children.Add(new TextBlock{Text=name,FontSize=12});
-            var b=new Button{Content=content,Padding=new Thickness(5,6,5,6),HorizontalContentAlignment=HorizontalAlignment.Left,MinWidth=85};Label(b,name);b.Click+=delegate{SystemAction(name);};Get<WrapPanel>("SystemActions").Children.Add(b);
         }
         private void SystemAction(string name){
             actionPending=true;

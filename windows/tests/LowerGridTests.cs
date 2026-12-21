@@ -19,7 +19,8 @@ namespace NourLauncher {
         static void Call(Menu menu,string name){typeof(Menu).GetMethod(name,flags).Invoke(menu,null);}
         static void Arrange(Menu menu,double w,double h){
             var frame=menu.Get<Grid>("Frame");
-            for(int i=0;i<3;i++){
+            // A list handles one waiting scroll request in each pass.
+            for(int i=0;i<10;i++){
                 frame.Measure(new Size(w,h));frame.Arrange(new Rect(0,0,w,h));frame.UpdateLayout();
             }
         }

@@ -10,7 +10,7 @@ using System.Windows.Media;
 namespace NourLauncher {
     // Nour's design language for the settings: Inter for the interface, small spaced capitals as
     // labels, and values written the way people say them. Colours and shapes are in Launcher.xaml.
-    internal static class NourLook {
+    internal static partial class NourLook {
         private static FontFamily sans;
         internal static FontFamily Sans {get{
             if(sans==null){

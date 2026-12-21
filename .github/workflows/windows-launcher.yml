@@ -21,7 +21,7 @@ jobs:
       - name: Upload tested portable launcher
         uses: actions/upload-artifact@v4
         with:
-          name: Nour-Launcher-1.1.0.8-Windows
+          name: Nour-Launcher-1.1.0.9-Windows
           path: windows/bin/Nour Launcher.exe
           if-no-files-found: error
           retention-days: 30

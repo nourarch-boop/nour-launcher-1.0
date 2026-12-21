@@ -18,6 +18,7 @@ namespace NourLauncher {
     public sealed class Preferences {
         public List<string> Favorites = new List<string>();
         public List<string> Recent = new List<string>();
+        public List<string> Hidden = new List<string>();
         public NewAppTracker NewApps = new NewAppTracker();
         internal const string DefaultColor="#0E1722";
         public string BackgroundColor=DefaultColor;
@@ -33,6 +34,7 @@ namespace NourLauncher {
         public bool MagicMotion=true;
         public double MotionDuration=440;
         public bool DockStack=true, DockStatus=true;
+        public bool IconTiles=true;
         public string DockStackSource="Recent apps";
         public int DockStackCount=6;
         public bool HideTaskbar=false;

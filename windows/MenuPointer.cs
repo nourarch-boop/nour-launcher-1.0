@@ -66,7 +66,7 @@ namespace NourLauncher {
                 // Take capture away from the button once this is a drag, before its click-on-release logic.
                 dragging=true;
                 Get<TextBlock>("DragName").Text=pressedApp.Name;
-                Get<Image>("DragIcon").Source=pressedApp.Icon;
+                Get<Image>("DragIcon").Source=IconView.Choose(pressedApp,Prefs.IconTiles);
                 ShowIf(Get<Border>("DragFallback"),pressedApp.Icon==null);
                 if(pressedApp.Icon==null)Get<TextBlock>("DragInitial").Text=pressedApp.Name.Substring(0,1);
                 if(!Mouse.Capture(Window) || !dragging){ResetPointerGesture();return false;}

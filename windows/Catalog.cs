@@ -1,11 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using System.Threading;
-using System.Xml;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
@@ -18,7 +17,9 @@ namespace NourLauncher {
         public string Category { get; set; }
         public string NoticeKey { get; set; }
         public bool RecentShortcut { get; set; }
+        // The app's own icon, and the same on its tile.
         public BitmapSource Icon { get; set; }
+        public BitmapSource Tile { get; set; }
         public string Executable { get; set; }
     }
 
@@ -55,12 +56,13 @@ namespace NourLauncher {
                             string id = item.Path, name = item.Name;
                             if (String.IsNullOrWhiteSpace(id) || String.IsNullOrWhiteSpace(name) || next.ContainsKey(id)) continue;
                             next.Add(id,(object)item);
-                            BitmapSource icon=null;
-                            if(id.Contains("!")) icon=PackageIcon((string)item.ExtendedProperty("System.AppUserModel.PackageInstallPath"),id);
                             Shortcut shortcut;
                             shortcuts.TryGetValue(name,out shortcut);
-                            result.Add(new Entry { Id=id, Name=name, Category=Classify(name), Icon=icon??ShellIcon((object)item),
-                                Executable=ExecutablePath((object)item,shortcut), NoticeKey=shortcut==null?"app:"+id:shortcut.Key, RecentShortcut=shortcut!=null && shortcut.Recent });
+                            var entry=new Entry { Id=id, Name=name, Category=Classify(name),
+                                Executable=ExecutablePath((object)item,shortcut), NoticeKey=shortcut==null?"app:"+id:shortcut.Key, RecentShortcut=shortcut!=null && shortcut.Recent };
+                            // A package folder carries its version, so an update is noticed.
+                            string package=id.Contains("!")?(string)item.ExtendedProperty("System.AppUserModel.PackageInstallPath"):null;
+                            Draw(entry,(object)item,shortcut,package);result.Add(entry);
                         } catch (COMException) { /* An application can disappear during enumeration. */ }
                     }
                     // Start Menu links may take time to appear in AppsFolder. Surface valid executable
@@ -80,17 +82,20 @@ namespace NourLauncher {
                                 executable.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || executable.StartsWith("uninstall",StringComparison.OrdinalIgnoreCase))continue;
                             string id=shortcut.Key;
                             if(!next.ContainsKey(id))next.Add(id,(object)item);
-                            result.Add(new Entry { Id=id, Name=shortcut.Name, Category=Classify(shortcut.Name), Icon=ShellIcon((object)item),
-                                Executable=target, NoticeKey=shortcut.Key, RecentShortcut=shortcut.Recent });
+                            var entry=new Entry { Id=id, Name=shortcut.Name, Category=Classify(shortcut.Name),
+                                Executable=target, NoticeKey=shortcut.Key, RecentShortcut=shortcut.Recent };
+                            Draw(entry,(object)item,shortcut,null);result.Add(entry);
                             names.Add(shortcut.Name);
                         } catch (COMException) { /* A shortcut may disappear mid-scan. */ }
                           catch (IOException) { } catch (UnauthorizedAccessException) { }
                           catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
                     }
+                    DrawWaiting();
                     items.Clear();
                     foreach (var pair in next) items.Add(pair.Key,pair.Value);
                     result = result.OrderBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToList();
                 } catch (Exception ex) { error = ex.Message; }
+                finally { foreach(var picture in waiting)Marshal.FreeCoTaskMem(picture.Item);waiting.Clear(); }
                 ui.BeginInvoke(new Action(delegate { done(result,error); }));
             }));
         }
@@ -158,37 +163,60 @@ namespace NourLauncher {
             foreach(var group in groups) if(group.Skip(1).Any(text.Contains)) return group[0];
             return "Other";
         }
-        private static BitmapSource PackageIcon(string directory,string id) {
-            if(String.IsNullOrEmpty(directory)) return null;
-            try {
-                var manifest=new XmlDocument {XmlResolver=null};
-                manifest.Load(Path.Combine(directory,"AppxManifest.xml"));
-                string appId=id.Substring(id.IndexOf('!')+1);
-                var node=manifest.SelectNodes("//*[local-name()='Application']").Cast<XmlElement>()
-                    .FirstOrDefault(e=>String.Equals(e.GetAttribute("Id"),appId,StringComparison.OrdinalIgnoreCase));
-                var visual=node==null?null:node.SelectSingleNode("*[local-name()='VisualElements']") as XmlElement;
-                if(visual==null)return null;
-                string logo=visual.GetAttribute("Square44x44Logo");
-                if(String.IsNullOrEmpty(logo))logo=visual.GetAttribute("Logo");
-                if(String.IsNullOrEmpty(logo))return null;
-                string path=Path.Combine(directory,logo);
-                string stem=Path.GetFileNameWithoutExtension(path);
-                var candidates=Directory.EnumerateFiles(Path.GetDirectoryName(path),stem+"*.png")
-                    .Where(x=>Path.GetFileName(x).StartsWith(stem+".",StringComparison.OrdinalIgnoreCase) && x.IndexOf("contrast-",StringComparison.OrdinalIgnoreCase)<0);
-                path=candidates.OrderBy(x=>LogoScore(Path.GetFileName(x))).FirstOrDefault();
-                if(path==null)return null;
-                using(var stream=File.OpenRead(path)){
-                    var icon=new BitmapImage();icon.BeginInit();icon.CacheOption=BitmapCacheOption.OnLoad;icon.DecodePixelWidth=64;
-                    icon.StreamSource=stream;icon.EndInit();icon.Freeze();return icon;
-                }
-            }catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(XmlException){return null;}
-            catch(NotSupportedException){return null;}catch(ArgumentException){return null;}
+        // Drawing the pictures is most of the work of a scan, and between two scans hardly any change.
+        private sealed class Drawn {internal string Stamp;internal BitmapSource Icon,Tile;}
+        private readonly Dictionary<string,Drawn> drawn=new Dictionary<string,Drawn>(StringComparer.OrdinalIgnoreCase);
+        private ulong prompt;
+        internal void Redraw(){worker.BeginInvoke(new Action(delegate{drawn.Clear();prompt=0;}));}
+        private static string Stamp(string path){
+            try{return String.IsNullOrEmpty(path)?"":File.GetLastWriteTimeUtc(path).Ticks.ToString();}
+            catch(IOException){return "";}catch(UnauthorizedAccessException){return "";}catch(ArgumentException){return "";}catch(NotSupportedException){return "";}
         }
-        private static double LogoScore(string file){
-            var match=Regex.Match(file,@"targetsize-(\d+)");
-            if(!match.Success)return file.IndexOf("scale-200",StringComparison.OrdinalIgnoreCase)>=0?4:6;
-            double size=Int32.Parse(match.Groups[1].Value);
-            return Math.Abs(Math.Log(Math.Max(size,1)/64,2))+(file.Contains("altform-unplated")?0:file.Contains("lightunplated")?2:1);
+        private sealed class Picture {internal Entry Entry;internal string Stamp;internal IntPtr Item;internal IconPixels Pixels;}
+        private readonly List<Picture> waiting=new List<Picture>();
+        private void Draw(Entry entry,object item,Shortcut shortcut,string package){
+            string stamp=package+"|"+Stamp(entry.Executable)+"|"+(shortcut==null?"":shortcut.Path+Stamp(shortcut.Path));Drawn known;IntPtr pidl;
+            if(drawn.TryGetValue(entry.Id,out known) && known.Stamp==stamp){entry.Icon=known.Icon;entry.Tile=known.Tile;}
+            else if(SHGetIDListFromObject(item,out pidl)>=0)waiting.Add(new Picture{Entry=entry,Stamp=stamp,Item=pidl});
+        }
+        // The Shell takes its time over a picture, so a few threads ask side by side and this one draws.
+        private void DrawWaiting(){
+            if(waiting.Count==0)return;
+            int next=-1,threads=Math.Min(4,(waiting.Count+7)/8),left=threads;var read=new BlockingCollection<Picture>();
+            for(int i=0;i<threads;i++){
+                var thread=new Thread(delegate(){
+                    try{
+                        int at;
+                        while((at=Interlocked.Increment(ref next))<waiting.Count){waiting[at].Pixels=ShellIcon(waiting[at].Item,256);read.Add(waiting[at]);}
+                    }finally{if(Interlocked.Decrement(ref left)==0)read.CompleteAdding();}
+                }){IsBackground=true};
+                thread.SetApartmentState(ApartmentState.STA);thread.Start();
+            }
+            foreach(var picture in read.GetConsumingEnumerable()){Finish(picture);picture.Pixels=null;}
+        }
+        private void Finish(Picture picture){
+            var entry=picture.Entry;var pixels=picture.Pixels;if(pixels==null)return;
+            var shape=IconArt.Read(pixels);
+            // Windows had nothing larger than a small icon in a frame. The program itself often has.
+            if(shape.Framed){pixels=IconPixels.FromSource(IconArt.FromFile(entry.Executable))??ShellIcon(picture.Item,48);if(pixels==null)return;shape=IconArt.Read(pixels);}
+            IconArt.Kind? kind=null;
+            if(shape.BlankPage)kind=entry.Id.StartsWith("http",StringComparison.OrdinalIgnoreCase) || entry.Id.EndsWith(".url",StringComparison.OrdinalIgnoreCase)?IconArt.Kind.Link:IconArt.Kind.Page;
+            else if(pixels.Print()==Prompt())kind=IconArt.Kind.Terminal;
+            entry.Icon=IconArt.Plain(pixels);entry.Tile=IconArt.Make(pixels,kind);
+            drawn[entry.Id]=new Drawn{Stamp=picture.Stamp,Icon=entry.Icon,Tile=entry.Tile};
+        }
+        // Every console shortcut has the icon of the Command Prompt.
+        private ulong Prompt(){
+            if(prompt==0){
+                IconPixels pixels=null;IntPtr pidl=IntPtr.Zero;
+                try{
+                    dynamic system=shell.NameSpace(Environment.SystemDirectory);
+                    if(SHGetIDListFromObject((object)system.ParseName("cmd.exe"),out pidl)>=0)pixels=ShellIcon(pidl,256);
+                }
+                catch(COMException){}catch(Microsoft.CSharp.RuntimeBinder.RuntimeBinderException){}finally{Marshal.FreeCoTaskMem(pidl);}
+                prompt=pixels==null?1:pixels.Print();
+            }
+            return prompt;
         }
         [StructLayout(LayoutKind.Sequential)] private struct Size { public int Width,Height; }
         [ComImport, Guid("BCC18B79-BA16-442F-80C4-8A59C30C463B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -203,13 +231,12 @@ namespace NourLauncher {
         [DllImport("gdi32.dll")] private static extern int GetDIBits(IntPtr dc,IntPtr bmp,uint first,uint lines,[Out]byte[] buffer,ref BitmapInfo info,uint usage);
         [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
         [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd,IntPtr dc);
-        private static BitmapSource ShellIcon(object obj) {
-            IntPtr pidl=IntPtr.Zero,hbm=IntPtr.Zero; IImageFactory image=null;
+        private static IconPixels ShellIcon(IntPtr pidl,int edge) {
+            IntPtr hbm=IntPtr.Zero; IImageFactory image=null;
             try {
-                if(SHGetIDListFromObject(obj,out pidl)<0) return null;
                 Guid iid=typeof(IImageFactory).GUID;
                 if(SHCreateItemFromIDList(pidl,ref iid,out image)<0) return null;
-                if(image.GetImage(new Size {Width=64,Height=64},4,out hbm)<0 || hbm==IntPtr.Zero) return null;
+                if(image.GetImage(new Size {Width=edge,Height=edge},4,out hbm)<0 || hbm==IntPtr.Zero) return null;
                 // GDI+ FromHbitmap strips alpha. Read the original Shell DIB for the pixel data.
                 using(var bitmap=System.Drawing.Image.FromHbitmap(hbm)) {
                     int w=bitmap.Width,h=bitmap.Height;
@@ -217,18 +244,13 @@ namespace NourLauncher {
                     var pixels=new byte[w*h*4];IntPtr dc=GetDC(IntPtr.Zero);
                     try {
                         if(GetDIBits(dc,hbm,0,(uint)h,pixels,ref info,0)!=h)return null;
-                        bool alpha=false;
-                        for(int i=3;i<pixels.Length;i+=4)if(pixels[i]!=0){alpha=true;break;}
-                        if(!alpha) for(int i=3;i<pixels.Length;i+=4)pixels[i]=255;
-                        var source=BitmapSource.Create(w,h,96,96,System.Windows.Media.PixelFormats.Pbgra32,null,pixels,w*4);
-                        source.Freeze(); return source;
+                        return IconPixels.FromShell(w,h,pixels);
                     } finally { ReleaseDC(IntPtr.Zero,dc); }
                 }
             } catch { return null; }
             finally {
                 if(hbm!=IntPtr.Zero) DeleteObject(hbm);
                 if(image!=null) Marshal.ReleaseComObject(image);
-                if(pidl!=IntPtr.Zero) Marshal.FreeCoTaskMem(pidl);
             }
         }
     }

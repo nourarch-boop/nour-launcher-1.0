@@ -12,7 +12,7 @@ using Forms=System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("Nour Launcher")]
 [assembly:System.Reflection.AssemblyDescription("Full-screen application launcher for Windows")]
 [assembly:System.Reflection.AssemblyProduct("Nour Launcher")]
-[assembly:System.Reflection.AssemblyVersion("1.1.0.8")]
+[assembly:System.Reflection.AssemblyVersion("1.1.0.9")]
 
 namespace NourLauncher {
     internal sealed class Host:IDisposable {
@@ -44,7 +44,7 @@ namespace NourLauncher {
             },ToggleTaskbar,RestoreTaskbar);
             options=new Forms.ContextMenuStrip();
             options.Items.Add("Open Nour Launcher",null,delegate{Open();});
-            options.Items.Add("Refresh applications",null,delegate{menu.Refresh();});
+            options.Items.Add("Refresh applications",null,delegate{menu.Refresh(true);});
             options.Items.Add(new Forms.ToolStripSeparator());
             start=new Forms.ToolStripMenuItem("Use Nour for Windows Start"){Checked=menu.Prefs.UseStart,CheckOnClick=true};
             start.Click+=delegate{SetIntegration(start.Checked);};options.Items.Add(start);

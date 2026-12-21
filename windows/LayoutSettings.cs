@@ -16,7 +16,7 @@ namespace NourLauncher {
         private bool syncingLayout;
         private string folderCategory;
         private Selector layoutPreset;
-        private CheckBox showCategories,showOverview,showFavorites,showNames,showSearch,groupFolders;
+        private CheckBox iconTiles,showCategories,showOverview,showFavorites,showNames,showSearch,groupFolders;
         private CheckBox dockEnabled,dockTopmost,dockAutoHide,dockMagnify,dockRunning,dockFullscreen,dockLauncher,dockStack,dockStatus,roundEnds,magicMotion,hideTaskbar,startup;
         private Slider spacingX,spacingY;
         private readonly Dictionary<string,Selector> choices=new Dictionary<string,Selector>();
@@ -52,6 +52,10 @@ namespace NourLauncher {
             Section(panel,"Space between icons");
             spacingX=Range(panel,"Horizontal grid spacing","Side to side"," px",0,40,Prefs.GridSpacingX,v=>{Prefs.GridSpacingX=v;LayoutChanged();});
             spacingY=Range(panel,"Vertical grid spacing","Up and down"," px",0,40,Prefs.GridSpacingY,v=>{Prefs.GridSpacingY=v;LayoutChanged();});
+
+            Section(panel,"Hidden apps");
+            hiddenList=new StackPanel();panel.Children.Add(hiddenList);RenderHidden();
+            iconTiles=ToggleSetting(Get<StackPanel>("IconOptions"),"Same rounded tile behind every icon",Prefs.IconTiles,v=>{Prefs.IconTiles=v;TilesChanged();});
 
             var dock=Columns(Get<Grid>("DockPage"));panel=dock[0];
             Section(panel,"Dock");
@@ -105,7 +109,7 @@ namespace NourLauncher {
             Section(panel,"Signing in");
             startup=ToggleSetting(panel,"Start Nour Launcher when you sign in",Preferences.StartsAtSignIn,v=>{if(StartupChanged!=null)StartupChanged(v);});
             Section(panel,"All settings");
-            Hint(panel,"Puts the look, the layout, the dock and the taskbar back to how they came. Your pinned apps, favourites and recent apps stay.");
+            Hint(panel,"Puts the look, the layout, the dock and the taskbar back to how they came. Your pinned apps, favourites, recent apps and hidden apps stay.");
             ActionButton(panel,"Restore all defaults",ResetAll);
             Get<Button>("FolderBack").Click+=delegate{folderCategory=null;Filter();};
             ApplyLayout();
@@ -136,10 +140,10 @@ namespace NourLauncher {
             var d=new Preferences();
             Prefs.ShowCategories=d.ShowCategories;Prefs.ShowOverview=d.ShowOverview;Prefs.ShowFavorites=d.ShowFavorites;
             Prefs.ShowSearch=d.ShowSearch;Prefs.ShowNames=d.ShowNames;Prefs.GroupFolders=d.GroupFolders;
-            Prefs.GridSpacingX=d.GridSpacingX;Prefs.GridSpacingY=d.GridSpacingY;Prefs.ListMode=d.ListMode;
+            Prefs.GridSpacingX=d.GridSpacingX;Prefs.GridSpacingY=d.GridSpacingY;Prefs.ListMode=d.ListMode;Prefs.IconTiles=d.IconTiles;
             Prefs.LeftWidth=d.LeftWidth;Prefs.RightWidth=d.RightWidth;Prefs.RecentHeight=d.RecentHeight;
             Prefs.HideTaskbar=false;Prefs.DoubleWinInterval=d.DoubleWinInterval;Prefs.UseStart=d.UseStart;
-            syncingLayout=true;hideTaskbar.IsChecked=false;ranges["Double Win interval (ms)"].Value=Prefs.DoubleWinInterval;syncingLayout=false;
+            syncingLayout=true;iconTiles.IsChecked=Prefs.IconTiles;hideTaskbar.IsChecked=false;ranges["Double Win interval (ms)"].Value=Prefs.DoubleWinInterval;syncingLayout=false;
             SelectColor(d.BackgroundColor,true);Get<Slider>("Transparency").Value=d.Transparency;
             Get<Slider>("Blur").Value=d.Blur;Get<Slider>("IconSize").Value=d.IconSize;
             LayoutChanged();ResetDock();if(RestoreTaskbarRequested!=null)RestoreTaskbarRequested();DesktopChanged();
@@ -171,6 +175,7 @@ namespace NourLauncher {
         private void LayoutChanged(){
             folderCategory=null;SyncLayoutControls();ApplyLayout();RenderCategories();RenderShelves();Filter();Changed();
         }
+        private void TilesChanged(){RenderShelves();Filter();RenderHidden();DesktopChanged();}
         private void DesktopChanged(){Changed();if(DesktopSettingsChanged!=null)DesktopSettingsChanged();}
         private void MoveCard(string card,string side,string header,bool useHeader,bool visible){
             var old=Get<ContentControl>(useHeader?side:header);var next=Get<ContentControl>(useHeader?header:side);
@@ -194,8 +199,8 @@ namespace NourLauncher {
             ShowIf(Get<StackPanel>("BrandGroup"),overview || categoriesShown);
             ShowIf(Get<StackPanel>("OverviewHeader"),overview);ShowIf(Get<Border>("RecentCard"),overview);ShowIf(Get<GridSplitter>("RecentGrip"),overview);
             var recent=Get<RowDefinition>("RecentRow");
-            recent.MinHeight=overview?Math.Min(recent.MaxHeight,78):0;recent.Height=new GridLength(overview?Math.Max(recent.MinHeight,Math.Min(recent.MaxHeight,Prefs.RecentHeight)):0);
-            Get<RowDefinition>("RecentGap").Height=new GridLength(overview?12:0);
+            recent.Height=new GridLength(overview?Math.Min(recent.MaxHeight,Prefs.RecentHeight):0);
+            Get<RowDefinition>("RecentGap").Height=new GridLength(overview?12:0);LevelCards();
             var card=Get<Border>("AppsCard");
             if(overview){card.ClearValue(Border.BackgroundProperty);card.ClearValue(Border.BorderBrushProperty);card.ClearValue(Border.BorderThicknessProperty);card.ClearValue(Border.PaddingProperty);}
             else{card.Background=Brushes.Transparent;card.BorderThickness=new Thickness(0);card.Padding=new Thickness(6,8,6,0);}

@@ -12,7 +12,7 @@ using Forms=System.Windows.Forms;
 [assembly:System.Reflection.AssemblyTitle("Nour Launcher")]
 [assembly:System.Reflection.AssemblyDescription("Full-screen application launcher for Windows")]
 [assembly:System.Reflection.AssemblyProduct("Nour Launcher")]
-[assembly:System.Reflection.AssemblyVersion("1.1.0.9")]
+[assembly:System.Reflection.AssemblyVersion("2.0.0.0")]
 
 namespace NourLauncher {
     internal sealed class Host:IDisposable {

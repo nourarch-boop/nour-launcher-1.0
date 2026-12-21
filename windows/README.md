@@ -1,5 +1,7 @@
 # Nour Launcher for Windows
 
+Version 2.0 brings together everything listed below: the clean layout and desktop dock, open windows in the dock with full-rate window animations, the app stack and time bar, the Nour settings window, and Mac-style icons on one shared grid with hidden apps.
+
 A portable Windows version of [Nour Launcher 1.0 for KDE Plasma](https://github.com/nourarch-boop/nour-launcher-1.0). The three-column layout and launcher icon come from the KDE design. The Windows implementation uses C#, WPF, and Windows Shell APIs.
 
 ## Open the menu
